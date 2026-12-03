@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LokasiController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\JadwalPerawatanController;
 
 Route::get('/', function () {
     return Auth::check()
@@ -43,3 +44,20 @@ Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->gr
     Route::post('/alat', [LokasiController::class, 'storeAlat'])->name('alat.store');
     Route::post('/barang', [LokasiController::class, 'storeBarang'])->name('barang.store');
 });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('perawatan/jadwal')
+    ->name('perawatan.jadwal.')
+    ->group(function () {
+        Route::get('/', [JadwalPerawatanController::class, 'index'])
+            ->name('index');
+
+        Route::post('/', [JadwalPerawatanController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{jadwalPerawatan}/edit', [JadwalPerawatanController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{jadwalPerawatan}', [JadwalPerawatanController::class, 'update'])
+            ->name('update');
+    });
