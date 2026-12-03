@@ -15,9 +15,17 @@ return new class extends Migration
             $table->foreignId('jenis_alat_id')
                 ->constrained('jenis_alat')
                 ->restrictOnDelete();
-            $table->foreignId('rak_id')
-                ->constrained('rak_penyimpanan')
+            $table->foreignId('area_id')
+                ->constrained('area_penyimpanan')
                 ->restrictOnDelete();
+            $table->foreignId('lemari_id')
+                ->nullable()
+                ->constrained('lemari_penyimpanan')
+                ->nullOnDelete();
+            $table->foreignId('rak_id')
+                ->nullable()
+                ->constrained('rak_penyimpanan')
+                ->nullOnDelete();
             $table->enum('kondisi', ['Baik', 'Rusak'])->default('Baik');
             $table->enum('status', ['Tersedia', 'Dipinjam', 'Tidak tersedia'])->default('Tersedia');
             $table->text('catatan')->nullable();

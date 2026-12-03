@@ -15,4 +15,14 @@ class AreaPenyimpanan extends Model
     {
         return $this->hasMany(LemariPenyimpanan::class, 'area_id');
     }
+
+    public function unitAlat(): HasMany
+    {
+        return $this->hasMany(UnitAlat::class, 'area_id');
+    }
+
+    public function bahanHabisPakai(): HasMany
+    {
+        return $this->hasMany(BahanHabisPakai::class, 'area_id');
+    }
 }

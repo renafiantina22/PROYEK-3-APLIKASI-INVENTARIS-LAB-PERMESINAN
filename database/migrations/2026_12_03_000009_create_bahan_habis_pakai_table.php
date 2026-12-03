@@ -18,9 +18,17 @@ return new class extends Migration
             $table->enum('sifat', ['Sekali habis', 'Pakai ulang'])->default('Sekali habis');
             $table->unsignedInteger('stok')->default(0);
             $table->unsignedInteger('min_stok')->default(0);
-            $table->foreignId('rak_id')
-                ->constrained('rak_penyimpanan')
+            $table->foreignId('area_id')
+                ->constrained('area_penyimpanan')
                 ->restrictOnDelete();
+            $table->foreignId('lemari_id')
+                ->nullable()
+                ->constrained('lemari_penyimpanan')
+                ->nullOnDelete();
+            $table->foreignId('rak_id')
+                ->nullable()
+                ->constrained('rak_penyimpanan')
+                ->nullOnDelete();
             $table->enum('status', ['Tersedia', 'Stok menipis', 'Habis'])->default('Tersedia');
             $table->timestamps();
         });
