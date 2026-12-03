@@ -7,17 +7,17 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
     'name',
     'username',
-    'kode_identitas',
+    'tipe_akun',
     'email',
     'password',
     'peran_id',
-    'keterangan_unit',
     'status',
 ])]
 #[Hidden(['password', 'remember_token'])]
@@ -38,11 +38,42 @@ class User extends Authenticatable
         return $this->belongsTo(PeranPengguna::class, 'peran_id');
     }
 
+    public function admin(): HasOne
+    {
+        return $this->hasOne(Admin::class, 'user_id');
+    }
+
+    public function plpTeknisi(): HasOne
+    {
+        return $this->hasOne(PlpTeknisi::class, 'user_id');
+    }
+
+    public function kalab(): HasOne
+    {
+        return $this->hasOne(Kalab::class, 'user_id');
+    }
+
+    public function peminjam(): HasOne
+    {
+        return $this->hasOne(Peminjam::class, 'user_id');
+    }
+
     public function hasRole(string ...$roles): bool
     {
-        $kode = $this->peran?->kode;
+        $aliases = [
+            'plp' => 'plp_teknisi',
+        ];
 
-        return $kode !== null && in_array($kode, $roles, true);
+        $normalized = array_map(
+            fn (string $role) => $aliases[$role] ?? $role,
+            $roles
+        );
+
+        $kode = $this->tipe_akun ?? $this->peran?->kode;
+
+        return $kode !== null && (
+            in_array($kode, $roles, true) || in_array($kode, $normalized, true)
+        );
     }
 
     public function isAktif(): bool
