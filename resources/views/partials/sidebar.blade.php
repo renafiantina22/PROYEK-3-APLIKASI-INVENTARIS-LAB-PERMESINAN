@@ -164,12 +164,12 @@
 
     <div class="sidebar-bottom">
       <div id="sidebar-collapsed-user" class="sidebar-collapsed-user">
-        <span class="avatar avatar-32 avatar-bg-blue">{{ $initials }}</span>
+        <span class="avatar avatar-32 avatar-bg-green">{{ $initials }}</span>
       </div>
 
       <div class="sidebar-user-card">
         <div class="sidebar-avatar-float">
-          <span class="avatar avatar-56 avatar-bg-blue" aria-hidden="true">{{ $initials }}</span>
+          <span class="avatar avatar-56 avatar-bg-green" aria-hidden="true">{{ $initials }}</span>
         </div>
         <div class="sidebar-user-meta">
           <p class="sidebar-user-name">{{ $displayName }}</p>

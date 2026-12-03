@@ -37,11 +37,11 @@
 
   <div class="account-menu-wrap" id="account-menu-wrap">
     <button type="button" id="account-menu-btn" class="account-menu-btn" aria-label="Menu akun" aria-expanded="false">
-      <span class="avatar avatar-32 avatar-bg-blue" aria-hidden="true">{{ $initials }}</span>
+      <span class="avatar avatar-32 avatar-bg-green" aria-hidden="true">{{ $initials }}</span>
     </button>
     <div id="account-menu-dropdown" class="account-menu-dropdown hidden" role="menu">
       <div class="account-menu-header">
-        <span class="avatar avatar-40 avatar-bg-blue" aria-hidden="true">{{ $initials }}</span>
+        <span class="avatar avatar-40 avatar-bg-green" aria-hidden="true">{{ $initials }}</span>
         <div class="account-menu-identity">
           <p class="account-menu-name">{{ $displayName }}</p>
           <p class="account-menu-role">{{ $roleLabel }} · Lab Permesinan</p>
