@@ -85,6 +85,23 @@
   document.addEventListener('click', (e) => {
     const wrap = $('#account-menu-wrap');
     if (wrap && !wrap.contains(e.target)) closeAccountMenu();
+
+    const winWrap = $('#win-new-wrap');
+    const winMenu = $('#hdr-win-menu');
+    if (winWrap && winMenu && !winWrap.contains(e.target)) {
+      winMenu.classList.add('hidden');
+      $('#hdr-win-new')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  $('#hdr-win-new')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const menu = $('#hdr-win-menu');
+    const btn = $('#hdr-win-new');
+    if (!menu || !btn) return;
+    const willOpen = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !willOpen);
+    btn.setAttribute('aria-expanded', String(willOpen));
   });
 
   let cmdActiveIndex = 0;
@@ -189,6 +206,9 @@
         closeCmdPalette();
       } else if ($('#account-menu-dropdown') && !$('#account-menu-dropdown').classList.contains('hidden')) {
         closeAccountMenu();
+      } else if ($('#hdr-win-menu') && !$('#hdr-win-menu').classList.contains('hidden')) {
+        $('#hdr-win-menu').classList.add('hidden');
+        $('#hdr-win-new')?.setAttribute('aria-expanded', 'false');
       } else if ($('#sidebar')?.classList.contains('mobile-open')) {
         setMobileDrawer(false);
       }

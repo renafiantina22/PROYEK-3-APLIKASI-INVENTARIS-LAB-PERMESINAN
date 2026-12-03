@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LokasiController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +20,26 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'role:admin,plp_teknisi,kalab,peminjam'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->group(function () {
+    Route::get('/', [LokasiController::class, 'index'])->name('index');
+
+    Route::post('/area', [LokasiController::class, 'storeArea'])->name('area.store');
+    Route::get('/area/{area}/edit', [LokasiController::class, 'editArea'])->name('area.edit');
+    Route::put('/area/{area}', [LokasiController::class, 'updateArea'])->name('area.update');
+    Route::delete('/area/{area}', [LokasiController::class, 'destroyArea'])->name('area.destroy');
+
+    Route::post('/lemari', [LokasiController::class, 'storeLemari'])->name('lemari.store');
+    Route::get('/lemari/{lemari}/edit', [LokasiController::class, 'editLemari'])->name('lemari.edit');
+    Route::put('/lemari/{lemari}', [LokasiController::class, 'updateLemari'])->name('lemari.update');
+    Route::delete('/lemari/{lemari}', [LokasiController::class, 'destroyLemari'])->name('lemari.destroy');
+
+    Route::post('/rak', [LokasiController::class, 'storeRak'])->name('rak.store');
+    Route::get('/rak/{rak}/edit', [LokasiController::class, 'editRak'])->name('rak.edit');
+    Route::put('/rak/{rak}', [LokasiController::class, 'updateRak'])->name('rak.update');
+    Route::delete('/rak/{rak}', [LokasiController::class, 'destroyRak'])->name('rak.destroy');
+
+    Route::post('/alat', [LokasiController::class, 'storeAlat'])->name('alat.store');
+    Route::post('/barang', [LokasiController::class, 'storeBarang'])->name('barang.store');
 });
