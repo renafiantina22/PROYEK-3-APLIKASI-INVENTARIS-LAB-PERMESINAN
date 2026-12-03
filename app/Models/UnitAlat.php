@@ -47,4 +47,9 @@ class UnitAlat extends Model
 
         return implode(' › ', $parts);
     }
+
+    public function jadwalPerawatan(): HasMany
+    {
+        return $this->hasMany(JadwalPerawatan::class, 'unit_alat_id');
+    }
 }
