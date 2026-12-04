@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AlatController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BahanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
@@ -47,4 +49,37 @@ Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->gr
 
 Route::middleware(['auth', 'role:admin'])->prefix('jenis-alat')->name('jenis-alat.')->group(function () {
     Route::get('/', [JenisAlatController::class, 'index'])->name('index');
+    Route::post('/', [JenisAlatController::class, 'store'])->name('store');
+    Route::get('/{jenisAlat}/edit', [JenisAlatController::class, 'edit'])->name('edit');
+    Route::put('/{jenisAlat}', [JenisAlatController::class, 'update'])->name('update');
+    Route::delete('/{jenisAlat}', [JenisAlatController::class, 'destroy'])->name('destroy');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('alat')->name('alat.')->group(function () {
+    Route::get('/tambah', [AlatController::class, 'create'])->name('create');
+    Route::post('/', [AlatController::class, 'store'])->name('store');
+    Route::put('/{unitAlat}', [AlatController::class, 'update'])->name('update');
+    Route::delete('/{unitAlat}', [AlatController::class, 'destroy'])->name('destroy');
+});
+
+Route::middleware(['auth', 'role:admin,plp_teknisi'])->prefix('alat')->name('alat.')->group(function () {
+    Route::post('/{unitAlat}/riwayat', [AlatController::class, 'storeRiwayat'])->name('riwayat.store');
+});
+
+Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('alat')->name('alat.')->group(function () {
+    Route::get('/', [AlatController::class, 'index'])->name('index');
+    Route::get('/{unitAlat}', [AlatController::class, 'show'])->name('show');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('bahan')->name('bahan.')->group(function () {
+    Route::get('/tambah', [BahanController::class, 'create'])->name('create');
+    Route::post('/', [BahanController::class, 'store'])->name('store');
+    Route::get('/{bahan}/edit', [BahanController::class, 'edit'])->name('edit');
+    Route::put('/{bahan}', [BahanController::class, 'update'])->name('update');
+    Route::post('/{bahan}/stok', [BahanController::class, 'adjustStock'])->name('stok');
+    Route::delete('/{bahan}', [BahanController::class, 'destroy'])->name('destroy');
+});
+
+Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('bahan')->name('bahan.')->group(function () {
+    Route::get('/', [BahanController::class, 'index'])->name('index');
 });
