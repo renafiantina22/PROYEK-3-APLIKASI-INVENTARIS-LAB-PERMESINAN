@@ -1,13 +1,20 @@
 @extends('layouts.app')
 
-@section('title', 'Rincian Unit Alat: ' . $unit->kode_inventaris)
-@section('page_title', 'Rincian Unit Alat: ' . $unit->kode_inventaris)
+@section('title', ($canManage ? 'Kelola Unit Alat: ' : 'Rincian Unit Alat: ') . $unit->kode_inventaris)
+@section('page_title', ($canManage ? 'Kelola Unit Alat: ' : 'Rincian Unit Alat: ') . $unit->kode_inventaris)
 
 @section('header_actions')
-  @if (! $readOnly)
-    <a href="{{ route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id])) }}" class="btn btn-outline btn-sm">Lihat di Lokasi</a>
+  @php
+    $lokasiUrl = route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id]));
+  @endphp
+  @if ($canManage)
+    <a href="{{ $lokasiUrl }}" class="btn btn-back btn-sm">← Kembali ke Lokasi</a>
+  @else
+    @if (! $readOnly)
+      <a href="{{ $lokasiUrl }}" class="btn btn-outline btn-sm">Lihat di Lokasi</a>
+    @endif
+    <a href="{{ route('alat.index') }}" class="btn btn-back btn-sm">← Kembali ke Daftar</a>
   @endif
-  <a href="{{ route('alat.index') }}" class="btn btn-back btn-sm">← Kembali ke Daftar</a>
 @endsection
 
 @section('content')
@@ -51,7 +58,7 @@
       </div>
     </section>
 
-    @if (! $readOnly)
+    @if ($canManage)
       <section class="card stack-16">
         <div class="card-head-between">
           <h2 class="card-title">Ubah Data &amp; Lokasi Unit Alat</h2>
@@ -160,7 +167,7 @@
       </div>
 
       @if ($canAddRiwayat)
-        <form method="POST" action="{{ route('alat.riwayat.store', $unit) }}" class="stack-16" style="gap:10px;">
+        <form method="POST" action="{{ route('alat.riwayat.store', $canManage ? ['unitAlat' => $unit, 'kelola' => 1] : $unit) }}" class="stack-16" style="gap:10px;">
           @csrf
           <div class="grid-3">
             <div class="field-group">

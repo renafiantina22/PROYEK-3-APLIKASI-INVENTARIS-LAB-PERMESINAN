@@ -555,7 +555,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif
@@ -639,7 +639,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif
@@ -699,7 +699,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif

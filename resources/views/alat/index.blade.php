@@ -94,7 +94,11 @@
                 </td>
                 <td>{{ $unit->jenisAlat?->spesifikasi ?: '-' }}</td>
                 <td>
-                  <a href="{{ route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id])) }}" class="explorer-crumb">{{ $unit->lokasiLabel() ?: '-' }}</a>
+                  @if (! $readOnly)
+                    <a href="{{ route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id])) }}" class="explorer-crumb">{{ $unit->lokasiLabel() ?: '-' }}</a>
+                  @else
+                    {{ $unit->lokasiLabel() ?: '-' }}
+                  @endif
                 </td>
                 <td>
                   <span class="badge {{ $unit->kondisi === 'Baik' ? 'badge-ok' : 'badge-danger' }}">{{ $unit->kondisi }}</span>

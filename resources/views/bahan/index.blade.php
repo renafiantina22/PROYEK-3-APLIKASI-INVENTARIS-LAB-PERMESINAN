@@ -69,9 +69,6 @@
               <th>Minimum</th>
               <th>Lokasi</th>
               <th>Status</th>
-              @if (! $readOnly)
-                <th>Aksi</th>
-              @endif
             </tr>
           </thead>
           <tbody>
@@ -98,20 +95,19 @@
                 <td><strong>{{ $item->stok }}</strong> {{ $item->satuan }}</td>
                 <td>{{ $item->min_stok }} {{ $item->satuan }}</td>
                 <td>
-                  <a href="{{ route('lokasi.index', array_filter(['area_id' => $item->area_id, 'lemari_id' => $item->lemari_id, 'rak_id' => $item->rak_id])) }}" class="explorer-crumb">{{ $item->lokasiLabel() ?: '-' }}</a>
+                  @if (! $readOnly)
+                    <a href="{{ route('lokasi.index', array_filter(['area_id' => $item->area_id, 'lemari_id' => $item->lemari_id, 'rak_id' => $item->rak_id])) }}" class="explorer-crumb">{{ $item->lokasiLabel() ?: '-' }}</a>
+                  @else
+                    {{ $item->lokasiLabel() ?: '-' }}
+                  @endif
                 </td>
                 <td>
                   <span class="badge {{ $item->status === 'Tersedia' ? 'badge-ok' : ($item->status === 'Stok menipis' ? 'badge-warn' : 'badge-danger') }}">{{ $item->status }}</span>
                 </td>
-                @if (! $readOnly)
-                  <td>
-                    <a href="{{ route('bahan.edit', $item) }}" class="btn btn-outline btn-sm">Kelola</a>
-                  </td>
-                @endif
               </tr>
             @empty
               <tr>
-                <td colspan="{{ $readOnly ? 8 : 9 }}" class="inventory-empty-cell">
+                <td colspan="8" class="inventory-empty-cell">
                   @if ($query !== '' || $sifat !== 'Semua' || $areaId !== 'Semua' || $status !== 'Semua')
                     Tidak ada barang yang cocok dengan filter.
                   @else

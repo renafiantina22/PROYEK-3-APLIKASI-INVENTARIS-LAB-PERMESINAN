@@ -123,9 +123,13 @@ class AlatController extends Controller
             'laporanKerusakan.plpTeknisi.user',
         ]);
 
+        $isAdmin = $request->user()?->hasRole('admin') ?? false;
+        $canManage = $isAdmin && $request->boolean('kelola');
+
         return view('alat.show', array_merge($this->formDependencies(), [
             'unit' => $unitAlat,
-            'readOnly' => ! $request->user()?->hasRole('admin'),
+            'readOnly' => ! $isAdmin,
+            'canManage' => $canManage,
             'canAddRiwayat' => $request->user()?->hasRole('admin', 'plp_teknisi') ?? false,
         ]));
     }
@@ -195,7 +199,7 @@ class AlatController extends Controller
             );
         }
 
-        return redirect()->route('alat.show', $unitAlat)
+        return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
             ->with('success', "Data unit {$unitAlat->kode_inventaris} berhasil diperbarui.");
     }
 
@@ -214,35 +218,40 @@ class AlatController extends Controller
             'kejadian' => $validated['kejadian'],
         ]);
 
-        return redirect()->route('alat.show', $unitAlat)
+        return redirect()->route('alat.show', $request->boolean('kelola') ? ['unitAlat' => $unitAlat, 'kelola' => 1] : $unitAlat)
             ->with('success', 'Catatan riwayat unit alat berhasil ditambahkan.');
     }
 
     public function destroy(UnitAlat $unitAlat): RedirectResponse
     {
         if ($unitAlat->status === 'Dipinjam') {
-            return redirect()->route('alat.show', $unitAlat)
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
                 ->with('error', 'Unit yang sedang dipinjam tidak dapat dihapus.');
         }
 
         if ($unitAlat->jadwalPerawatan()->exists() || $unitAlat->laporanKerusakan()->exists()) {
-            return redirect()->route('alat.show', $unitAlat)
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
                 ->with('error', 'Unit alat tidak dapat dihapus karena masih terkait dengan jadwal perawatan atau laporan kerusakan.');
         }
 
         $kode = $unitAlat->kode_inventaris;
         $gambar = $unitAlat->gambar;
+        $lokasiParams = array_filter([
+            'area_id' => $unitAlat->area_id,
+            'lemari_id' => $unitAlat->lemari_id,
+            'rak_id' => $unitAlat->rak_id,
+        ]);
 
         try {
             $unitAlat->delete();
         } catch (QueryException) {
-            return redirect()->route('alat.show', $unitAlat)
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
                 ->with('error', 'Unit alat tidak dapat dihapus karena masih digunakan pada data peminjaman.');
         }
 
         UnitAlat::removeStoredFile($gambar);
 
-        return redirect()->route('alat.index')
+        return redirect()->route('lokasi.index', $lokasiParams)
             ->with('success', "Unit alat {$kode} berhasil dihapus.");
     }
 
