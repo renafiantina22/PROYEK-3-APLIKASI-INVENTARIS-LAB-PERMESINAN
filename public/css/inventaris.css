@@ -3802,6 +3802,19 @@ header.pm-top {
   color: var(--color-text);
 }
 
+.care-filter-count {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-status-yellow-background);
+  color: var(--color-status-yellow-text);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
 .care-equipment-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 1fr);
@@ -3832,6 +3845,10 @@ header.pm-top {
   display: flex;
   flex-wrap: wrap;
   gap: 0.625rem;
+}
+
+.care-field-spaced {
+  margin-top: 0.875rem;
 }
 
 .field-error {

@@ -11,7 +11,7 @@
   @php
     $isEdit = $jadwalPerawatan->exists;
     $jenisPerawatan = ['Pelumasan & pembersihan', 'Pengecekan fungsi', 'Kalibrasi', 'Penggantian komponen'];
-    $periodePerawatan = ['Mingguan', 'Bulanan', 'Per semester', 'Per tahun'];
+    $periodePerawatan = ['Mingguan', 'Bulanan', 'Per 3 bulan', 'Per semester', 'Per tahun'];
     $statusJadwal = ['Terjadwal', 'Jatuh tempo'];
   @endphp
 
@@ -135,6 +135,46 @@
 
       select.addEventListener('change', showUnitDetail);
       showUnitDetail();
+
+      const periodSelect = document.getElementById('periode');
+      const nextDateInput = document.getElementById('jadwal_berikutnya');
+      const lastDateInput = document.getElementById('tanggal_terakhir');
+
+      const updateNextDate = () => {
+        if (!periodSelect || !nextDateInput || !periodSelect.value) return;
+
+        const now = new Date();
+        const pad = (value) => String(value).padStart(2, '0');
+        const baseValue = lastDateInput?.value || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const [year, month, day] = baseValue.split('-').map(Number);
+        const date = new Date(year, month - 1, day);
+        const addMonthsClamped = (value, months) => {
+          const originalDay = value.getDate();
+          const target = new Date(value.getFullYear(), value.getMonth(), 1);
+          target.setMonth(target.getMonth() + months);
+          const finalDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+          target.setDate(Math.min(originalDay, finalDay));
+          return target;
+        };
+        const monthsToAdd = {
+          'Bulanan': 1,
+          'Per 3 bulan': 3,
+          'Per semester': 6,
+          'Per tahun': 12,
+        };
+
+        if (periodSelect.value === 'Mingguan') {
+          date.setDate(date.getDate() + 7);
+        } else {
+          const nextDate = addMonthsClamped(date, monthsToAdd[periodSelect.value] || 1);
+          date.setTime(nextDate.getTime());
+        }
+
+        nextDateInput.value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      };
+
+      periodSelect?.addEventListener('change', updateNextDate);
+      lastDateInput?.addEventListener('change', updateNextDate);
     })();
   </script>
 @endpush

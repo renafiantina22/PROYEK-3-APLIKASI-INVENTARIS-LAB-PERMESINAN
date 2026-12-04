@@ -144,10 +144,10 @@
             <div class="nav-section-items">
               <a
                 href="{{ $routeHref('perawatan.jadwal.index') }}"
-                class="nav-item {{ request()->routeIs('perawatan.jadwal.*') ? 'active' : '' }}"
+                class="nav-item {{ request()->routeIs('perawatan.jadwal.*', 'perawatan.catatan.*') ? 'active' : '' }}"
               >
                 <span class="nav-item-main">
-                  <span class="nav-item-text">Jadwal Perawatan</span>
+                  <span class="nav-item-text">Perawatan</span>
                 </span>
               </a>
             </div>
