@@ -8,29 +8,6 @@
 
 @section('content')
   <div class="stack-16 inventory-page">
-    <div class="grid-4">
-      <a href="{{ route('bahan.index') }}" class="stat-card stat-card-interactive" style="text-decoration:none;">
-        <div class="stat-label"><span class="stat-label-text">Total Barang</span></div>
-        <div class="stat-value">{{ $summary['total'] }}</div>
-        <div class="stat-hint">Semua jenis bahan</div>
-      </a>
-      <a href="{{ route('bahan.index', ['status' => 'Tersedia']) }}" class="stat-card stat-card-interactive stat-accent-green" style="text-decoration:none;">
-        <div class="stat-label"><span class="stat-label-text">Tersedia</span></div>
-        <div class="stat-value">{{ $summary['tersedia'] }}</div>
-        <div class="stat-hint">Stok di atas batas minimum</div>
-      </a>
-      <a href="{{ route('bahan.index', ['status' => 'Stok menipis']) }}" class="stat-card stat-card-interactive stat-accent-orange" style="text-decoration:none;">
-        <div class="stat-label"><span class="stat-label-text">Stok Menipis</span></div>
-        <div class="stat-value">{{ $summary['menipis'] }}</div>
-        <div class="stat-hint">Perlu pengadaan segera</div>
-      </a>
-      <a href="{{ route('bahan.index', ['status' => 'Habis']) }}" class="stat-card stat-card-interactive stat-accent-coral" style="text-decoration:none;">
-        <div class="stat-label"><span class="stat-label-text">Habis</span></div>
-        <div class="stat-value">{{ $summary['habis'] }}</div>
-        <div class="stat-hint">Stok kosong (0)</div>
-      </a>
-    </div>
-
     <section class="card">
       <form method="GET" action="{{ route('bahan.index') }}" class="inventory-filters">
         <div class="field-group">
