@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LaporanKerusakan extends Model
 {
+    use HasGambar;
+
     protected $table = 'laporan_kerusakan';
 
     protected $primaryKey = 'id_kerusakan';

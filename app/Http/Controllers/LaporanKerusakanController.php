@@ -4,30 +4,127 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLaporanKerusakanRequest;
 use App\Http\Requests\UpdateLaporanKerusakanRequest;
+use App\Models\BahanHabisPakai;
 use App\Models\LaporanKerusakan;
+use App\Models\UnitAlat;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class LaporanKerusakanController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $statusOptions = [
+            'Semua',
+            'Dilaporkan',
+            'Ditinjau Kalab',
+            'Disetujui Kalab',
+            'Selesai',
+        ];
+        $statusFilter = (string) $request->query('status', 'Semua');
+
+        if (! in_array($statusFilter, $statusOptions, true)) {
+            $statusFilter = 'Semua';
+        }
+
+        $query = LaporanKerusakan::with([
+            'unitAlat.jenisAlat',
+            'bahanHabisPakai',
+            'plpTeknisi.user',
+        ])->latest();
+
+        if ($request->user()->hasRole('plp_teknisi')) {
+            $plpId = $request->user()->plpTeknisi?->getKey();
+            abort_unless($plpId, 403);
+            $query->where('plp_teknisi_id', $plpId);
+        }
+
+        if ($statusFilter === 'Dilaporkan') {
+            $query->whereIn('status', ['Dilaporkan', 'Diperiksa', 'Perlu Revisi']);
+        } elseif ($statusFilter === 'Selesai') {
+            $query->whereIn('status', ['Selesai', 'Diperbaiki', 'Dihapuskan']);
+        } elseif ($statusFilter !== 'Semua') {
+            $query->where('status', $statusFilter);
+        }
+
+        $laporans = $query->paginate(10)->withQueryString();
+
+        return view('laporan-kerusakan.index', compact('laporans', 'statusOptions', 'statusFilter'));
+    }
+
+    public function create(Request $request): View
+    {
+        $unitAlats = UnitAlat::with('jenisAlat')
+            ->orderBy('kode_inventaris')
+            ->get();
+        $selectedUnitAlatId = (int) old('unit_alat_id', $request->query('unit_alat_id', 0));
+        $selectedUnitAlat = $unitAlats->firstWhere('id', $selectedUnitAlatId) ?? $unitAlats->first();
+
+        return view('laporan-kerusakan.create', compact('unitAlats', 'selectedUnitAlat'));
+    }
+
     public function store(StoreLaporanKerusakanRequest $request): RedirectResponse
     {
         $plp = $request->user()->plpTeknisi;
 
         abort_unless($plp, 403);
 
-        $data = $request->validated();
+        $data = $this->prepareReportData($request->validated());
+        $unitAlat = null;
 
-        // Penyimpanan foto dikerjakan pada Aktivitas 4.
+        if (! empty($data['unit_alat_id'])) {
+            $unitAlat = UnitAlat::with('jenisAlat')->findOrFail($data['unit_alat_id']);
+            $data['nama_alat_unit'] = trim(($unitAlat->jenisAlat?->nama ?? 'Unit alat') . ' ' . $unitAlat->kode_inventaris);
+        } else {
+            $bahan = BahanHabisPakai::findOrFail($data['bahan_habis_pakai_id']);
+            $data['nama_alat_unit'] = trim($bahan->nama . ' ' . $bahan->kode);
+        }
+
+        $foto = $data['foto_kerusakan'] ?? null;
         unset($data['foto_kerusakan']);
+        $fotoPath = LaporanKerusakan::storeUploadedImage($foto, 'laporan-kerusakan');
+
+        if ($foto && ! $fotoPath) {
+            return back()
+                ->withInput()
+                ->withErrors(['foto_kerusakan' => 'Foto gagal disimpan. Silakan coba unggah ulang.']);
+        }
 
         $data['plp_teknisi_id'] = $plp->getKey();
         $data['status'] = 'Dilaporkan';
+        $data['status_kalab'] = 'Belum Ditinjau';
+        $data['foto_kerusakan'] = $fotoPath;
 
-        LaporanKerusakan::create($data);
+        try {
+            DB::transaction(function () use ($data, $unitAlat, $request): void {
+                LaporanKerusakan::create($data);
+
+                if ($unitAlat) {
+                    $unitAlat->update([
+                        'kondisi' => 'Rusak',
+                        'status' => 'Tidak tersedia',
+                    ]);
+                    $unitAlat->recordHistory(
+                        $request->user()->getKey(),
+                        'Laporan Kerusakan',
+                        'Dilaporkan rusak: ' . $data['deskripsi_kerusakan']
+                    );
+                }
+            });
+        } catch (Throwable $exception) {
+            if ($fotoPath) {
+                LaporanKerusakan::removeStoredFile($fotoPath);
+            }
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('kerusakan.index')
-            ->with('success', 'Laporan kerusakan berhasil dibuat.');
+            ->with('success', 'Laporan kerusakan berhasil dikirim. Status alat menjadi Tidak tersedia.');
     }
 
     public function update(
@@ -43,15 +140,65 @@ class LaporanKerusakanController extends Controller
             ->where('plp_teknisi_id', $plp->getKey())
             ->firstOrFail();
 
-        $data = $request->validated();
-
-        // Penyimpanan foto dikerjakan pada Aktivitas 4.
+        $data = $this->prepareReportData($request->validated());
         unset($data['foto_kerusakan']);
+
+        if (! empty($data['unit_alat_id'])) {
+            $unitAlat = UnitAlat::with('jenisAlat')->findOrFail($data['unit_alat_id']);
+            $data['nama_alat_unit'] = trim(($unitAlat->jenisAlat?->nama ?? 'Unit alat') . ' ' . $unitAlat->kode_inventaris);
+        } elseif (! empty($data['bahan_habis_pakai_id'])) {
+            $bahan = BahanHabisPakai::findOrFail($data['bahan_habis_pakai_id']);
+            $data['nama_alat_unit'] = trim($bahan->nama . ' ' . $bahan->kode);
+        }
 
         $laporanKerusakan->update($data);
 
         return redirect()
             ->route('kerusakan.index')
             ->with('success', 'Laporan kerusakan berhasil diperbarui.');
+    }
+
+    public function show(Request $request, LaporanKerusakan $laporanKerusakan): View
+    {
+        if ($request->user()->hasRole('plp_teknisi')) {
+            $plpId = $request->user()->plpTeknisi?->getKey();
+            abort_unless($plpId, 403);
+
+            $laporanKerusakan = LaporanKerusakan::query()
+                ->whereKey($laporanKerusakan->getKey())
+                ->where('plp_teknisi_id', $plpId)
+                ->firstOrFail();
+        }
+
+        $laporanKerusakan->load([
+            'unitAlat.jenisAlat',
+            'bahanHabisPakai',
+            'plpTeknisi.user',
+        ]);
+
+        return view('laporan-kerusakan.show', compact('laporanKerusakan'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function prepareReportData(array $data): array
+    {
+        $bagianRusak = $data['bagian_rusak'];
+        $bagianLainnya = trim((string) ($data['bagian_rusak_lainnya'] ?? ''));
+
+        $data['bagian_rusak'] = implode(', ', array_map(
+            static function (string $bagian) use ($bagianLainnya): string {
+                return $bagian === 'Lainnya' && $bagianLainnya !== ''
+                    ? 'Lainnya: ' . $bagianLainnya
+                    : $bagian;
+            },
+            $bagianRusak
+        ));
+
+        unset($data['bagian_rusak_lainnya']);
+
+        return $data;
     }
 }

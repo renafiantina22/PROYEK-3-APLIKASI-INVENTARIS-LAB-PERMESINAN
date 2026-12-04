@@ -122,6 +122,27 @@
           </div>
 
           <div class="nav-section">
+            <div class="nav-section-title">PERAWATAN &amp; KERUSAKAN</div>
+            <div class="nav-section-items">
+              <a
+                href="{{ $routeHref('perawatan.jadwal.index') }}"
+                class="nav-item {{ request()->routeIs('perawatan.jadwal.*', 'perawatan.catatan.*') ? 'active' : '' }}"
+              >
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 3 5"/><path d="m19 3 2 2"/><path d="M12 5V3"/></svg>
+                  <span class="nav-item-text">Perawatan</span>
+                </span>
+              </a>
+              <a href="{{ $routeHref('kerusakan.index') }}" class="nav-item {{ request()->routeIs('kerusakan.*') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                  <span class="nav-item-text">Kerusakan</span>
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <div class="nav-section">
             <div class="nav-section-title">INVENTARIS (LIHAT)</div>
             <div class="nav-section-items">
               <a href="{{ $routeHref('alat.index') }}" class="nav-item {{ request()->routeIs('alat.*') ? 'active' : '' }}">
@@ -134,20 +155,6 @@
                 <span class="nav-item-main">
                   <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
                   <span class="nav-item-text">Daftar Barang</span>
-                </span>
-              </a>
-            </div>
-          </div>
-          
-          <div class="nav-section">
-            <div class="nav-section-title">PERAWATAN</div>
-            <div class="nav-section-items">
-              <a
-                href="{{ $routeHref('perawatan.jadwal.index') }}"
-                class="nav-item {{ request()->routeIs('perawatan.jadwal.*', 'perawatan.catatan.*') ? 'active' : '' }}"
-              >
-                <span class="nav-item-main">
-                  <span class="nav-item-text">Perawatan</span>
                 </span>
               </a>
             </div>

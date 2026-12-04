@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CatatanPerawatanController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
 use Illuminate\Support\Facades\Auth;
@@ -87,6 +88,33 @@ Route::middleware(['auth', 'role:admin'])->prefix('bahan')->name('bahan.')->grou
 Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('bahan')->name('bahan.')->group(function () {
     Route::get('/', [BahanController::class, 'index'])->name('index');
 });
+
+Route::middleware(['auth', 'role:admin,plp_teknisi'])
+    ->prefix('kerusakan')
+    ->name('kerusakan.')
+    ->group(function () {
+        Route::get('/', [LaporanKerusakanController::class, 'index'])
+            ->name('index');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('kerusakan')
+    ->name('kerusakan.')
+    ->group(function () {
+        Route::get('/create', [LaporanKerusakanController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [LaporanKerusakanController::class, 'store'])
+            ->name('store');
+    });
+
+Route::middleware(['auth', 'role:admin,plp_teknisi'])
+    ->prefix('kerusakan')
+    ->name('kerusakan.')
+    ->group(function () {
+        Route::get('/{laporanKerusakan}', [LaporanKerusakanController::class, 'show'])
+            ->name('show');
+    });
 
 Route::middleware(['auth', 'role:plp_teknisi'])
     ->prefix('perawatan/jadwal')
