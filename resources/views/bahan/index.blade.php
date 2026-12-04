@@ -4,9 +4,6 @@
 @section('page_title', $readOnly ? 'Daftar Barang (Lihat)' : 'Daftar Barang')
 
 @section('header_actions')
-  @if (! $readOnly)
-    <a href="{{ route('bahan.create') }}" class="btn btn-primary btn-sm">+ Tambah Barang</a>
-  @endif
 @endsection
 
 @section('content')
@@ -131,15 +128,7 @@
                 </td>
                 @if (! $readOnly)
                   <td>
-                    <div class="table-actions">
-                      <form method="POST" action="{{ route('bahan.stok', $item) }}" style="display:inline-flex; gap:4px; align-items:center;">
-                        @csrf
-                        <input type="hidden" name="jumlah" value="1" />
-                        <button type="submit" name="mode" value="masuk" class="btn btn-outline btn-sm" title="Tambah stok 1">+1</button>
-                        <button type="submit" name="mode" value="keluar" class="btn btn-outline btn-sm" title="Kurangi stok 1">-1</button>
-                      </form>
-                      <a href="{{ route('bahan.edit', $item) }}" class="btn btn-outline btn-sm">Kelola</a>
-                    </div>
+                    <a href="{{ route('bahan.edit', $item) }}" class="btn btn-outline btn-sm">Kelola</a>
                   </td>
                 @endif
               </tr>

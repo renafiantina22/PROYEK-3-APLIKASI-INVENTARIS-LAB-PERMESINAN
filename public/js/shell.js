@@ -109,17 +109,22 @@
 
   function collectNavItems() {
     const links = Array.from(document.querySelectorAll('#sidebar-nav .nav-item'));
-    return links.map((el) => {
-      const labelEl = el.querySelector('.nav-item-text');
-      const sectionEl = el.closest('.nav-section')?.querySelector('.nav-section-title, .nav-section-toggle span');
-      const iconEl = el.querySelector('.nav-item-icon');
-      return {
-        href: el.getAttribute('href') || '#',
-        label: (labelEl ? labelEl.textContent : el.textContent || '').trim(),
-        context: sectionEl ? sectionEl.textContent.trim() : 'Menu',
-        iconHtml: iconEl ? iconEl.outerHTML : ''
-      };
-    });
+    return links
+      .filter((el) => {
+        const href = el.getAttribute('href') || '#';
+        return href !== '#' && href !== '';
+      })
+      .map((el) => {
+        const labelEl = el.querySelector('.nav-item-text');
+        const sectionEl = el.closest('.nav-section')?.querySelector('.nav-section-title, .nav-section-toggle span');
+        const iconEl = el.querySelector('.nav-item-icon');
+        return {
+          href: el.getAttribute('href') || '#',
+          label: (labelEl ? labelEl.textContent : el.textContent || '').trim(),
+          context: sectionEl ? sectionEl.textContent.trim() : 'Menu',
+          iconHtml: iconEl ? iconEl.outerHTML : ''
+        };
+      });
   }
 
   function renderCmdResults() {

@@ -6,9 +6,6 @@
 @section('header_actions')
   @if (! $readOnly)
     <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
-    @if (\Illuminate\Support\Facades\Route::has('alat.create'))
-      <a href="{{ route('alat.create') }}" class="btn btn-primary btn-sm">+ Tambah Alat</a>
-    @endif
   @endif
 @endsection
 

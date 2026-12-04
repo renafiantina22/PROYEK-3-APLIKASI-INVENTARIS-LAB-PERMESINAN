@@ -5,7 +5,7 @@
 
 @section('header_actions')
   <a href="{{ route('lokasi.index', array_filter(['area_id' => $bahan->area_id, 'lemari_id' => $bahan->lemari_id, 'rak_id' => $bahan->rak_id])) }}" class="btn btn-outline btn-sm">Lihat di Lokasi</a>
-  <a href="{{ route('bahan.index') }}" class="btn btn-outline btn-sm">← Kembali ke Daftar</a>
+  <a href="{{ route('bahan.index') }}" class="btn btn-back btn-sm">← Kembali ke Daftar</a>
 @endsection
 
 @section('content')
@@ -16,7 +16,7 @@
       </div>
     @endif
 
-    <div class="split-62-38">
+    <div class="stack-16">
       <section class="card">
         <h2 class="card-title">Ubah Data &amp; Lokasi Barang</h2>
         <form method="POST" action="{{ route('bahan.update', $bahan) }}" enctype="multipart/form-data" class="stack-16">
@@ -118,20 +118,32 @@
       </section>
 
       <section class="card stack-16">
-        <h2 class="card-title">Penyesuaian Stok Cepat</h2>
+        <div class="inventory-card-head" style="margin-bottom:0;">
+          <h2 class="card-title">Penyesuaian Stok Cepat</h2>
+          <div class="table-actions">
+            <form method="POST" action="{{ route('bahan.stok', $bahan) }}" style="display:inline-flex; gap:6px; align-items:center;">
+              @csrf
+              <input type="hidden" name="jumlah" value="1" />
+              <button type="submit" name="mode" value="masuk" class="btn btn-outline btn-sm" title="Tambah stok 1">+1</button>
+              <button type="submit" name="mode" value="keluar" class="btn btn-outline btn-sm" title="Kurangi stok 1">-1</button>
+            </form>
+          </div>
+        </div>
         <div class="location-pill">Stok saat ini: {{ $bahan->stok }} {{ $bahan->satuan }} ({{ $bahan->status }})</div>
         <form method="POST" action="{{ route('bahan.stok', $bahan) }}" class="stack-16">
           @csrf
-          <div class="field-group">
-            <label for="stok-mode">Jenis penyesuaian</label>
-            <select id="stok-mode" name="mode" class="select" required>
-              <option value="masuk">Tambah Stok (Barang Masuk)</option>
-              <option value="keluar">Kurangi Stok (Pemakaian)</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label for="stok-jumlah">Jumlah ({{ $bahan->satuan }})</label>
-            <input id="stok-jumlah" type="number" min="1" name="jumlah" class="input" value="1" required />
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="stok-mode">Jenis penyesuaian</label>
+              <select id="stok-mode" name="mode" class="select" required>
+                <option value="masuk">Tambah Stok (Barang Masuk)</option>
+                <option value="keluar">Kurangi Stok (Pemakaian)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="stok-jumlah">Jumlah ({{ $bahan->satuan }})</label>
+              <input id="stok-jumlah" type="number" min="1" name="jumlah" class="input" value="1" required />
+            </div>
           </div>
           <div>
             <button type="submit" class="btn btn-primary btn-sm">Terapkan Penyesuaian</button>

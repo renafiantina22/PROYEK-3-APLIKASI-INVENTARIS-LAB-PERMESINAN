@@ -17,7 +17,7 @@
 @section('page_title', $titleMap[$level])
 
 @section('header_actions')
-  <a href="{{ $backUrl }}" class="btn btn-outline btn-sm">← Kembali</a>
+  <a href="{{ $backUrl }}" class="btn btn-back btn-sm">← Kembali</a>
 @endsection
 
 @section('content')
@@ -55,7 +55,7 @@
 
       <div style="display:flex; gap:8px;">
         <button type="submit" class="btn btn-primary btn-sm">Simpan Perubahan</button>
-        <a href="{{ $backUrl }}" class="btn btn-outline btn-sm">Batal</a>
+        <a href="{{ $backUrl }}" class="btn btn-back btn-sm">Batal</a>
       </div>
     </form>
   </section>

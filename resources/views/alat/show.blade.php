@@ -5,7 +5,7 @@
 
 @section('header_actions')
   <a href="{{ route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id])) }}" class="btn btn-outline btn-sm">Lihat di Lokasi</a>
-  <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">← Kembali ke Daftar</a>
+  <a href="{{ route('alat.index') }}" class="btn btn-back btn-sm">← Kembali ke Daftar</a>
 @endsection
 
 @section('content')
