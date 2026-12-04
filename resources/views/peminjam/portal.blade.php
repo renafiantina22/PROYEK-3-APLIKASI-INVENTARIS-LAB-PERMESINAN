@@ -1,0 +1,989 @@
+@extends('layouts.peminjam')
+
+@section('title', 'Portal Peminjaman')
+
+@section('content')
+  <header class="pm-top">
+    <div class="pm-brand-wrap">
+      <img src="{{ asset('images/logo-polban.png') }}" alt="Logo POLBAN" class="brand-logo brand-logo-sm" />
+      <span class="pm-brand">Inventaris Lab</span>
+    </div>
+    <span class="pm-lab">Lab Permesinan · {{ $user->name }}</span>
+
+    <nav class="pm-steps-bar" aria-label="Tahap pengajuan">
+      <span class="pm-step-pill active" data-step-pill="identitas">
+        <span class="pm-step-num">1</span>
+        <span>Identitas</span>
+      </span>
+      <span class="pm-step-pill" data-step-pill="katalog">
+        <span class="pm-step-num">2</span>
+        <span>Katalog</span>
+      </span>
+      <span class="pm-step-pill" data-step-pill="form">
+        <span class="pm-step-num">3</span>
+        <span>Jadwal</span>
+      </span>
+      <span class="pm-step-pill" data-step-pill="konfirmasi">
+        <span class="pm-step-num">4</span>
+        <span>Periksa</span>
+      </span>
+    </nav>
+
+    <div class="pm-top-actions">
+      <button type="button" class="pm-btn out sm pm-cart-shortcut hidden" id="pm-cart-shortcut">Pilihan (0)</button>
+      <form method="POST" action="{{ route('logout') }}">
+        @csrf
+        <button type="submit" class="pm-btn out sm">Keluar</button>
+      </form>
+    </div>
+  </header>
+
+  @if ($errors->any())
+    <div class="pm-wrap" style="padding-bottom:0; flex:0;">
+      <div class="pm-alert" role="alert">
+        <strong>Pengajuan belum dapat dikirim:</strong> {{ $errors->first() }}
+      </div>
+    </div>
+  @endif
+
+  <div id="pm-app"></div>
+
+  <div id="pm-modal-overlay" class="modal-overlay hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pm-modal-title">
+      <div class="modal-header">
+        <h3 id="pm-modal-title" class="modal-title">Detail Paket</h3>
+        <button type="button" id="pm-modal-close" class="modal-close" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="pm-modal-body" class="modal-body"></div>
+      <div id="pm-modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <form id="pm-real-form" method="POST" action="{{ route('peminjam.store') }}" class="hidden">
+    @csrf
+    <div id="pm-real-inputs"></div>
+  </form>
+@endsection
+
+@push('scripts')
+  <script>
+    (function () {
+      const JENIS_OPTIONS = @json($jenisOptions);
+      const SESI_OPTIONS = @json($sesiOptions);
+      const DOSEN_LIST = @json($dosenList);
+      const MATKUL_LIST = @json($matkulList);
+      const PAKET_LIST = @json($paketCatalog);
+      const ALAT_LIST = @json($alatCatalog);
+      const BAHAN_LIST = @json($bahanCatalog);
+      const OLD_INPUT = @json($oldInput);
+      const TODAY = @json($today);
+      const HAS_SERVER_ERRORS = @json($errors->any());
+
+      const appEl = document.getElementById('pm-app');
+      const modalOverlay = document.getElementById('pm-modal-overlay');
+      const modalTitle = document.getElementById('pm-modal-title');
+      const modalBody = document.getElementById('pm-modal-body');
+      const modalFooter = document.getElementById('pm-modal-footer');
+      const modalClose = document.getElementById('pm-modal-close');
+      const cartShortcut = document.getElementById('pm-cart-shortcut');
+      const realForm = document.getElementById('pm-real-form');
+      const realInputs = document.getElementById('pm-real-inputs');
+
+      const paketMap = Object.fromEntries(PAKET_LIST.map((p) => [String(p.id), p]));
+      const alatMap = Object.fromEntries(ALAT_LIST.map((a) => [String(a.id), a]));
+      const bahanMap = Object.fromEntries(BAHAN_LIST.map((b) => [String(b.id), b]));
+
+      const initialPk = {};
+      if (Array.isArray(OLD_INPUT.paket)) {
+        OLD_INPUT.paket.forEach((row) => {
+          const id = String(row.paket_praktikum_id || '');
+          const qty = Math.max(0, Number(row.jumlah_paket) || 0);
+          if (id && qty > 0 && paketMap[id]) initialPk[id] = (initialPk[id] || 0) + qty;
+        });
+      }
+
+      const initialAlat = {};
+      if (Array.isArray(OLD_INPUT.alat)) {
+        OLD_INPUT.alat.forEach((row) => {
+          const id = String(row.jenis_alat_id || '');
+          const qty = Math.max(0, Number(row.jumlah) || 0);
+          if (id && qty > 0 && alatMap[id]) initialAlat[id] = (initialAlat[id] || 0) + qty;
+        });
+      }
+
+      const initialBahan = {};
+      if (Array.isArray(OLD_INPUT.bahan)) {
+        OLD_INPUT.bahan.forEach((row) => {
+          const id = String(row.bahan_habis_pakai_id || '');
+          const qty = Math.max(0, Number(row.jumlah) || 0);
+          if (id && qty > 0 && bahanMap[id]) initialBahan[id] = (initialBahan[id] || 0) + qty;
+        });
+      }
+
+      const pm = {
+        step: HAS_SERVER_ERRORS && OLD_INPUT.jenis_peminjaman ? 'form' : 'identitas',
+        q: '',
+        filter: 'Semua',
+        openPkg: {},
+        alert: '',
+        errs: {},
+        pk: initialPk,
+        alat: initialAlat,
+        bahan: initialBahan,
+        F: {
+          nama_peminjam: OLD_INPUT.nama_peminjam || '',
+          nim_nip: OLD_INPUT.nim_nip || '',
+          kelas_prodi: OLD_INPUT.kelas_prodi || '',
+          nama_kelompok: OLD_INPUT.nama_kelompok || '',
+          jumlah_anggota: OLD_INPUT.jumlah_anggota || '',
+          dosen_pengampu: OLD_INPUT.dosen_pengampu || '',
+          mata_kuliah: OLD_INPUT.mata_kuliah || '',
+          jenis_peminjaman: OLD_INPUT.jenis_peminjaman || '',
+          tanggal_pinjam: OLD_INPUT.tanggal_pinjam || TODAY,
+          waktu_mulai: OLD_INPUT.waktu_mulai || '',
+          tanggal_rencana_kembali: OLD_INPUT.tanggal_rencana_kembali || TODAY,
+          waktu_rencana_kembali: OLD_INPUT.waktu_rencana_kembali || '',
+          sesi: OLD_INPUT.sesi || '',
+          tujuan_lokasi: OLD_INPUT.tujuan_lokasi || '',
+          penanggung_jawab: OLD_INPUT.penanggung_jawab || '',
+          laboratorium_peminjam: OLD_INPUT.laboratorium_peminjam || '',
+          info_surat: OLD_INPUT.info_surat || '',
+          jaminan: OLD_INPUT.jaminan || '',
+          catatan: OLD_INPUT.catatan || '',
+        },
+      };
+
+      const FILTERS = ['Semua', 'Paket Praktikum', 'Alat Ukur', 'Alat Tangan', 'Alat Besar', 'Bahan', 'Tersedia Saja'];
+      const STEP_ORDER = ['identitas', 'katalog', 'form', 'konfirmasi'];
+
+      const esc = (v) => String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const badge = (label) => {
+        if (label === 'Tersedia') return '<span class="pm-badge pm-b-ok">Tersedia</span>';
+        if (label === 'Stok Kurang') return '<span class="pm-badge pm-b-warn">Stok kurang</span>';
+        return '<span class="pm-badge pm-b-bad">' + esc(label) + '</span>';
+      };
+
+      const demandAlat = (id) => {
+        const key = String(id);
+        let total = pm.alat[key] || 0;
+        Object.entries(pm.pk).forEach(([pid, pQty]) => {
+          const p = paketMap[pid];
+          if (!p || !pQty) return;
+          p.komponen.forEach((k) => {
+            if (k.tipe_item === 'alat' && String(k.item_id) === key) {
+              total += k.jumlah * pQty;
+            }
+          });
+        });
+        return total;
+      };
+
+      const demandBahan = (id) => {
+        const key = String(id);
+        let total = pm.bahan[key] || 0;
+        Object.entries(pm.pk).forEach(([pid, pQty]) => {
+          const p = paketMap[pid];
+          if (!p || !pQty) return;
+          p.komponen.forEach((k) => {
+            if (k.tipe_item === 'bahan' && String(k.item_id) === key) {
+              total += k.jumlah * pQty;
+            }
+          });
+        });
+        return total;
+      };
+
+      const canAddPaket = (p) => {
+        if (!p || !p.komponen.length) return false;
+        return p.komponen.every((k) => {
+          if (k.tipe_item === 'alat') {
+            const a = alatMap[String(k.item_id)];
+            return a && (demandAlat(k.item_id) + k.jumlah) <= a.stok;
+          }
+          const b = bahanMap[String(k.item_id)];
+          return b && (demandBahan(k.item_id) + k.jumlah) <= b.stok;
+        });
+      };
+
+      const paketStatus = (p) => {
+        const ok = p.komponen.every((k) => {
+          if (k.tipe_item === 'alat') {
+            const a = alatMap[String(k.item_id)];
+            return a && demandAlat(k.item_id) <= a.stok;
+          }
+          const b = bahanMap[String(k.item_id)];
+          return b && demandBahan(k.item_id) <= b.stok;
+        });
+        return ok ? 'Tersedia' : 'Stok Kurang';
+      };
+
+      const totals = () => {
+        const alatIds = new Set();
+        const bahanIds = new Set();
+        let alatU = 0;
+        let bahanU = 0;
+
+        ALAT_LIST.forEach((a) => {
+          const d = demandAlat(a.id);
+          if (d > 0) {
+            alatIds.add(a.id);
+            alatU += d;
+          }
+        });
+
+        BAHAN_LIST.forEach((b) => {
+          const d = demandBahan(b.id);
+          if (d > 0) {
+            bahanIds.add(b.id);
+            bahanU += d;
+          }
+        });
+
+        return {
+          alatK: alatIds.size,
+          alatU,
+          bahanK: bahanIds.size,
+          bahanU,
+          k: alatIds.size + bahanIds.size,
+          u: alatU + bahanU,
+        };
+      };
+
+      const stockProblem = () => {
+        for (const a of ALAT_LIST) {
+          const d = demandAlat(a.id);
+          if (d > a.stok) return 'Stok alat ' + a.nama + ' tidak mencukupi (diminta ' + d + ', tersedia ' + a.stok + ' unit).';
+        }
+        for (const b of BAHAN_LIST) {
+          const d = demandBahan(b.id);
+          if (d > b.stok) return 'Stok bahan ' + b.nama + ' tidak mencukupi (diminta ' + d + ', tersedia ' + b.stok + ' ' + b.satuan + ').';
+        }
+        return '';
+      };
+
+      const syncStepPills = () => {
+        const curIdx = STEP_ORDER.indexOf(pm.step);
+        document.querySelectorAll('[data-step-pill]').forEach((el) => {
+          const key = el.getAttribute('data-step-pill');
+          const idx = STEP_ORDER.indexOf(key);
+          el.classList.toggle('active', idx === curIdx);
+          el.classList.toggle('done', idx < curIdx);
+        });
+        const t = totals();
+        if (cartShortcut) {
+          cartShortcut.textContent = 'Pilihan (' + t.u + ')';
+          cartShortcut.classList.toggle('hidden', pm.step !== 'katalog' || t.u === 0);
+        }
+      };
+
+      const openModal = (title, bodyHtml, footerHtml) => {
+        modalTitle.textContent = title;
+        modalBody.innerHTML = bodyHtml;
+        modalFooter.innerHTML = footerHtml;
+        modalOverlay.classList.remove('hidden');
+      };
+
+      const closeModal = () => {
+        modalOverlay.classList.add('hidden');
+      };
+
+      modalClose.addEventListener('click', closeModal);
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeModal();
+      });
+
+      const fieldHtml = (name, label, ph, type, req, listId) => {
+        const err = pm.errs[name];
+        const minAttr = type === 'number'
+          ? ' min="1" step="1"'
+          : type === 'date'
+            ? ' min="' + esc(name === 'tanggal_rencana_kembali' && pm.F.tanggal_pinjam ? pm.F.tanggal_pinjam : TODAY) + '"'
+            : '';
+        const listAttr = listId ? ' list="' + listId + '"' : '';
+        return '<div class="pm-fld' + (err ? ' err' : '') + '">' +
+          '<label for="pm_f_' + name + '">' + esc(label) + (req ? ' *' : '') + '</label>' +
+          '<input id="pm_f_' + name + '" data-pm-field="' + name + '" type="' + (type || 'text') + '"' + minAttr + listAttr + ' placeholder="' + esc(ph) + '" value="' + esc(pm.F[name]) + '" />' +
+          (err ? '<span class="pm-err-msg">' + esc(err) + '</span>' : '') +
+        '</div>';
+      };
+
+      const qtyHtml = (qty, kind, id, canInc) => {
+        return '<div class="pm-qty">' +
+          '<button type="button" data-dec-' + kind + '="' + esc(id) + '" ' + (qty <= 0 ? 'disabled' : '') + '>&minus;</button>' +
+          '<span>' + qty + '</span>' +
+          '<button type="button" data-inc-' + kind + '="' + esc(id) + '" ' + (!canInc ? 'disabled' : '') + '>+</button>' +
+        '</div>';
+      };
+
+      const renderIdentitas = () => {
+        return '<main class="pm-wrap">' +
+          '<h1>Data Peminjam</h1>' +
+          '<form id="pm-identity-form" class="pm-card pm-step-card" novalidate>' +
+            '<div class="pm-f2">' +
+              fieldHtml('nama_peminjam', 'Nama peminjam', 'Nama lengkap', 'text', true) +
+              fieldHtml('nim_nip', 'NIM / NIP / identitas lain', 'Nomor identitas', 'text', true) +
+              fieldHtml('kelas_prodi', 'Kelas / Program Studi / unit kerja', 'mis. 2A - D3 Teknik Mesin', 'text', true) +
+              fieldHtml('nama_kelompok', 'Nama kelompok (jika ada)', 'mis. Kelompok A', 'text', false) +
+              fieldHtml('jumlah_anggota', 'Jumlah anggota (jika ada)', 'mis. 4', 'number', false) +
+              fieldHtml('dosen_pengampu', 'Dosen pengampu (jika relevan)', 'Pilih atau ketik nama dosen', 'text', false, 'pm-dosen-list') +
+              fieldHtml('mata_kuliah', 'Mata kuliah / kegiatan', 'Pilih atau ketik kegiatan', 'text', false, 'pm-mk-list') +
+            '</div>' +
+            '<datalist id="pm-dosen-list">' + DOSEN_LIST.map((d) => '<option value="' + esc(d) + '"></option>').join('') + '</datalist>' +
+            '<datalist id="pm-mk-list">' + MATKUL_LIST.map((m) => '<option value="' + esc(m) + '"></option>').join('') + '</datalist>' +
+            '<button type="submit" class="pm-btn pm-step-action">Lanjut ke Katalog</button>' +
+          '</form>' +
+        '</main>';
+      };
+
+      const renderCart = (t) => {
+        let lines = '';
+        if (!t.u) {
+          lines = '<p class="pm-empty">Belum ada paket, alat, atau bahan dipilih.</p>';
+        } else {
+          PAKET_LIST.forEach((p) => {
+            const qty = pm.pk[String(p.id)] || 0;
+            if (!qty) return;
+            const isOpen = !!pm.openPkg[String(p.id)];
+            const subHtml = isOpen
+              ? '<ul class="pm-acc-b">' + p.komponen.map((k) => '<li><span>' + esc(k.nama) + '</span><span>' + (k.jumlah * qty) + ' ' + esc(k.satuan) + '</span></li>').join('') + '</ul>'
+              : '';
+            lines += '<div class="pm-cart-line ' + (isOpen ? 'open' : '') + '">' +
+              '<div class="pm-row" style="justify-content:space-between; flex-wrap:nowrap;">' +
+                '<button type="button" class="pm-acc-h" data-toggle-pkg="' + p.id + '"><span class="pm-chev">&#9656;</span><span>' + esc(p.nama) + '</span></button>' +
+                badge(paketStatus(p)) +
+              '</div>' +
+              '<div class="pm-note">' + esc(p.info_label) + '</div>' +
+              subHtml +
+              '<div class="pm-row" style="margin-top:6px;">' +
+                qtyHtml(qty, 'pkg', p.id, canAddPaket(p)) +
+                '<button type="button" class="pm-btn out sm" data-del-pkg="' + p.id + '">Hapus</button>' +
+              '</div>' +
+            '</div>';
+          });
+
+          ALAT_LIST.forEach((a) => {
+            const qty = pm.alat[String(a.id)] || 0;
+            if (!qty) return;
+            const d = demandAlat(a.id);
+            lines += '<div class="pm-cart-line">' +
+              '<div class="pm-row" style="justify-content:space-between;"><b>' + esc(a.nama) + '</b>' + badge(d <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</div>' +
+              '<div class="pm-note">' + esc(a.spesifikasi) + '</div>' +
+              '<div class="pm-row" style="margin-top:6px;">' +
+                qtyHtml(qty, 'alat', a.id, d < a.stok) +
+                '<button type="button" class="pm-btn out sm" data-del-alat="' + a.id + '">Hapus</button>' +
+              '</div>' +
+            '</div>';
+          });
+
+          BAHAN_LIST.forEach((b) => {
+            const qty = pm.bahan[String(b.id)] || 0;
+            if (!qty) return;
+            const d = demandBahan(b.id);
+            lines += '<div class="pm-cart-line">' +
+              '<div class="pm-row" style="justify-content:space-between;"><b>' + esc(b.nama) + '</b>' + badge(d <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</div>' +
+              '<div class="pm-note">' + esc(b.spesifikasi) + ' · ' + esc(b.sifat) + '</div>' +
+              '<div class="pm-row" style="margin-top:6px;">' +
+                qtyHtml(qty, 'bahan', b.id, d < b.stok) +
+                '<button type="button" class="pm-btn out sm" data-del-bahan="' + b.id + '">Hapus</button>' +
+              '</div>' +
+            '</div>';
+          });
+        }
+
+        return '<aside id="pm-cart" class="pm-cart pm-card" aria-label="Ringkasan Pilihan">' +
+          '<h2>Ringkasan Pilihan</h2>' +
+          (pm.alert ? '<div class="pm-alert" role="alert">' + esc(pm.alert) + '</div>' : '') +
+          '<div class="pm-cart-items">' + lines + '</div>' +
+          '<div class="pm-cart-foot">' +
+            '<div class="pm-tot-main"><span>Total Pilihan</span><b>' + t.k + ' jenis · ' + t.u + ' unit</b></div>' +
+            '<div class="pm-note" style="margin-bottom:8px;">Alat: ' + t.alatK + ' jenis (' + t.alatU + ' unit) · Bahan: ' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</div>' +
+            '<button type="button" class="pm-btn" id="pm-cart-submit" style="width:100%;" ' + (t.u ? '' : 'disabled') + '>Lanjut ke Jadwal</button>' +
+          '</div>' +
+        '</aside>';
+      };
+
+      const renderKatalog = () => {
+        const t = totals();
+        const q = pm.q.trim().toLowerCase();
+        const fl = pm.filter;
+
+        const showPaket = fl === 'Semua' || fl === 'Paket Praktikum' || fl === 'Tersedia Saja';
+        const showAlat = ['Semua', 'Alat Ukur', 'Alat Tangan', 'Alat Besar', 'Tersedia Saja'].includes(fl);
+        const showBahan = fl === 'Semua' || fl === 'Bahan' || fl === 'Tersedia Saja';
+
+        const ps = showPaket ? PAKET_LIST.filter((p) => {
+          const matchQ = !q || p.nama.toLowerCase().includes(q) || p.keterangan.toLowerCase().includes(q);
+          const matchAvail = fl !== 'Tersedia Saja' || canAddPaket(p);
+          return matchQ && matchAvail;
+        }) : [];
+
+        const as = showAlat ? ALAT_LIST.filter((a) => {
+          const matchQ = !q || (a.nama + ' ' + a.spesifikasi + ' ' + a.jenis_ukur).toLowerCase().includes(q);
+          const matchCat = fl === 'Semua' || fl === 'Tersedia Saja'
+            || (fl === 'Alat Ukur' && a.jenis_ukur.toLowerCase().includes('ukur'))
+            || (fl === 'Alat Tangan' && a.jenis_ukur.toLowerCase().includes('tangan'))
+            || (fl === 'Alat Besar' && a.kategori === 'Alat besar');
+          const matchAvail = fl !== 'Tersedia Saja' || a.stok > 0;
+          return matchQ && matchCat && matchAvail;
+        }) : [];
+
+        const bs = showBahan ? BAHAN_LIST.filter((b) => {
+          const matchQ = !q || (b.nama + ' ' + b.spesifikasi + ' ' + b.sifat).toLowerCase().includes(q);
+          const matchAvail = fl !== 'Tersedia Saja' || b.stok > 0;
+          return matchQ && matchAvail;
+        }) : [];
+
+        let leftHtml = '<div class="pm-catalog-col">' +
+          '<div class="pm-sticky-search">' +
+            '<input id="pm-search-input" class="pm-search" type="search" placeholder="Cari paket, alat, atau bahan ..." value="' + esc(pm.q) + '" />' +
+            '<div class="pm-chips">' +
+              FILTERS.map((f) => '<button type="button" class="pm-chip" data-pm-chip="' + esc(f) + '" aria-pressed="' + (fl === f ? 'true' : 'false') + '">' + esc(f) + '</button>').join('') +
+            '</div>' +
+          '</div>';
+
+        if (ps.length) {
+          leftHtml += '<h2 style="margin-top:0;">Paket Praktikum</h2><div class="pm-grid">' +
+            ps.map((p) => {
+              const qty = pm.pk[String(p.id)] || 0;
+              return '<div class="pm-item">' +
+                '<div class="pm-thumb" data-kind="paket"><span class="pm-badge pm-b-ok">Paket</span></div>' +
+                '<b>' + esc(p.nama) + '</b>' +
+                '<span class="pm-muted">' + esc(p.keterangan) + '</span>' +
+                '<span class="pm-info">' + esc(p.info_label) + '</span>' +
+                '<div class="pm-row pm-push">' +
+                  '<button type="button" class="pm-btn out sm" data-detail-pkg="' + p.id + '">Lihat isi</button>' +
+                  '<button type="button" class="pm-btn sm" data-add-pkg="' + p.id + '" ' + (!canAddPaket(p) ? 'disabled' : '') + '>' + (qty ? '+ Tambah (' + qty + ')' : 'Pilih Paket') + '</button>' +
+                '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        }
+
+        if (as.length) {
+          leftHtml += '<h2 style="margin-top:18px;">Alat Individual</h2><div class="pm-grid">' +
+            as.map((a) => {
+              const qty = pm.alat[String(a.id)] || 0;
+              const kind = a.jenis_ukur.toLowerCase().includes('ukur') ? 'ukur' : 'alat';
+              return '<div class="pm-item">' +
+                '<div class="pm-thumb" data-kind="' + kind + '"><span class="pm-badge pm-b-blue">' + esc(a.jenis_ukur) + '</span></div>' +
+                '<b>' + esc(a.nama) + '</b>' +
+                '<span class="pm-muted">' + esc(a.spesifikasi) + '</span>' +
+                '<span>Tersedia ' + a.stok + ' unit ' + badge(a.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
+                '<div class="pm-row pm-push">' + qtyHtml(qty, 'alat', a.id, demandAlat(a.id) < a.stok) + '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        }
+
+        if (bs.length) {
+          leftHtml += '<h2 style="margin-top:18px;">Bahan / Barang</h2><div class="pm-grid">' +
+            bs.map((b) => {
+              const qty = pm.bahan[String(b.id)] || 0;
+              return '<div class="pm-item">' +
+                '<div class="pm-thumb" data-kind="bahan"><span class="pm-badge ' + (b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') + '">' + esc(b.sifat) + '</span></div>' +
+                '<b>' + esc(b.nama) + '</b>' +
+                '<span class="pm-muted">' + esc(b.spesifikasi) + '</span>' +
+                '<span>Tersedia ' + b.stok + ' ' + esc(b.satuan) + ' ' + badge(b.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
+                '<div class="pm-row pm-push">' + qtyHtml(qty, 'bahan', b.id, demandBahan(b.id) < b.stok) + '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        }
+
+        if (!ps.length && !as.length && !bs.length) {
+          leftHtml += '<div class="pm-card pm-empty"><p style="margin:0;">Tidak ada paket, alat, atau bahan yang cocok.</p><button type="button" class="pm-btn out sm" id="pm-reset-search">Reset filter</button></div>';
+        }
+
+        leftHtml += '</div>';
+
+        return '<main class="pm-wrap wide">' +
+          '<div class="pm-catalog-heading">' +
+            '<h1>Katalog Peminjaman</h1>' +
+            '<button type="button" id="pm-edit-identity" class="pm-btn out sm">Ubah Data Peminjam</button>' +
+          '</div>' +
+          '<div class="pm-layout">' + leftHtml + renderCart(t) + '</div>' +
+        '</main>';
+      };
+
+      const renderFormJadwal = () => {
+        const j = pm.F.jenis_peminjaman;
+        let dyn = '';
+        if (j === JENIS_OPTIONS[0]) {
+          const sesiErr = pm.errs.sesi;
+          dyn = '<h3>Detail Peminjaman: ' + esc(j) + '</h3><div class="pm-f2">' +
+            fieldHtml('tanggal_pinjam', 'Tanggal penggunaan', '', 'date', true) +
+            '<div class="pm-fld' + (sesiErr ? ' err' : '') + '">' +
+              '<label for="pm_f_sesi">Sesi *</label>' +
+              '<select id="pm_f_sesi" data-pm-field="sesi"><option value="">Pilih sesi</option>' +
+                SESI_OPTIONS.map((s) => '<option value="' + esc(s) + '" ' + (pm.F.sesi === s ? 'selected' : '') + '>' + esc(s) + '</option>').join('') +
+              '</select>' +
+              (sesiErr ? '<span class="pm-err-msg">' + esc(sesiErr) + '</span>' : '') +
+            '</div>' +
+            fieldHtml('waktu_mulai', 'Waktu peminjaman', '', 'time', true) +
+            fieldHtml('waktu_rencana_kembali', 'Waktu pengembalian', '', 'time', true) +
+            fieldHtml('catatan', 'Catatan tambahan', 'Opsional', 'text', false) +
+          '</div>';
+        } else if (j === JENIS_OPTIONS[1]) {
+          dyn = '<h3>Detail Peminjaman: ' + esc(j) + '</h3><div class="pm-f2">' +
+            fieldHtml('tujuan_lokasi', 'Tujuan / lokasi penggunaan', 'mis. Bengkel Tugas Akhir', 'text', true) +
+            fieldHtml('penanggung_jawab', 'Penanggung jawab', 'Nama penanggung jawab', 'text', true) +
+            fieldHtml('tanggal_pinjam', 'Tanggal peminjaman', '', 'date', true) +
+            fieldHtml('waktu_mulai', 'Waktu peminjaman', '', 'time', true) +
+            fieldHtml('tanggal_rencana_kembali', 'Tanggal pengembalian', '', 'date', true) +
+            fieldHtml('waktu_rencana_kembali', 'Waktu pengembalian', '', 'time', true) +
+            fieldHtml('jaminan', 'Jaminan', 'mis. KTM Asli (opsional)', 'text', false) +
+            fieldHtml('catatan', 'Keterangan tambahan', 'Opsional', 'text', false) +
+          '</div>';
+        } else if (j === JENIS_OPTIONS[2]) {
+          dyn = '<h3>Detail Peminjaman: ' + esc(j) + '</h3><div class="pm-f2">' +
+            fieldHtml('laboratorium_peminjam', 'Laboratorium peminjam', 'Nama laboratorium', 'text', true) +
+            fieldHtml('penanggung_jawab', 'Penanggung jawab', 'Nama penanggung jawab', 'text', true) +
+            fieldHtml('tujuan_lokasi', 'Tujuan peminjaman', 'Tujuan penggunaan', 'text', true) +
+            fieldHtml('info_surat', 'Info surat / persetujuan', 'Nomor surat (opsional)', 'text', false) +
+            fieldHtml('tanggal_pinjam', 'Tanggal peminjaman', '', 'date', true) +
+            fieldHtml('waktu_mulai', 'Waktu peminjaman', '', 'time', true) +
+            fieldHtml('tanggal_rencana_kembali', 'Tanggal pengembalian', '', 'date', true) +
+            fieldHtml('waktu_rencana_kembali', 'Waktu pengembalian', '', 'time', true) +
+          '</div>';
+        }
+
+        return '<main class="pm-wrap">' +
+          '<h1>Jadwal dan Jenis Peminjaman</h1>' +
+          '<form id="pm-schedule-form" class="pm-card pm-step-card" novalidate>' +
+            (pm.alert ? '<div class="pm-alert" role="alert">' + esc(pm.alert) + '</div>' : '') +
+            '<fieldset class="pm-fieldset">' +
+              '<legend class="pm-step-legend">Jenis Peminjaman *</legend>' +
+              (pm.errs.jenis_peminjaman ? '<span class="pm-err-msg" style="margin-bottom:8px;">' + esc(pm.errs.jenis_peminjaman) + '</span>' : '') +
+              '<div class="pm-radios">' +
+                JENIS_OPTIONS.map((opt) =>
+                  '<label class="pm-rcard' + (j === opt ? ' sel' : '') + '">' +
+                    '<input type="radio" name="pm_jenis_radio" value="' + esc(opt) + '" ' + (j === opt ? 'checked' : '') + ' />' +
+                    '<span>' + esc(opt) + '</span>' +
+                  '</label>'
+                ).join('') +
+              '</div>' +
+            '</fieldset>' +
+            dyn +
+            '<div class="pm-row" style="margin-top:16px;">' +
+              '<button type="button" class="pm-btn out" id="pm-back-katalog">Kembali ke Katalog</button>' +
+              '<button type="submit" class="pm-btn">Periksa Pengajuan</button>' +
+            '</div>' +
+          '</form>' +
+        '</main>';
+      };
+
+      const renderKonfirmasi = () => {
+        const F = pm.F;
+        const t = totals();
+        const tglKembali = F.jenis_peminjaman === JENIS_OPTIONS[0] ? F.tanggal_pinjam : F.tanggal_rencana_kembali;
+
+        const infoRows = [
+          ['Nama peminjam', F.nama_peminjam],
+          ['NIM / NIP', F.nim_nip],
+          ['Kelas / Prodi', F.kelas_prodi],
+          ['Kelompok', (F.nama_kelompok || '-') + (Number(F.jumlah_anggota) > 0 ? ' (' + F.jumlah_anggota + ' orang)' : '')],
+          ['Dosen pengampu', F.dosen_pengampu || '-'],
+          ['Mata kuliah / kegiatan', F.mata_kuliah || '-'],
+          ['Jenis peminjaman', F.jenis_peminjaman],
+          ['Jadwal peminjaman', F.tanggal_pinjam + ' ' + F.waktu_mulai],
+          ['Rencana pengembalian', tglKembali + ' ' + F.waktu_rencana_kembali],
+        ];
+        if (F.sesi && F.jenis_peminjaman === JENIS_OPTIONS[0]) infoRows.push(['Sesi', F.sesi]);
+        if (F.laboratorium_peminjam) infoRows.push(['Lab peminjam', F.laboratorium_peminjam]);
+        if (F.penanggung_jawab) infoRows.push(['Penanggung jawab', F.penanggung_jawab]);
+        if (F.tujuan_lokasi) infoRows.push(['Tujuan / lokasi', F.tujuan_lokasi]);
+        if (F.info_surat) infoRows.push(['Info surat', F.info_surat]);
+        if (F.jaminan) infoRows.push(['Jaminan', F.jaminan]);
+        if (F.catatan) infoRows.push(['Catatan', F.catatan]);
+
+        const itemRows = [];
+        PAKET_LIST.forEach((p) => {
+          const qty = pm.pk[String(p.id)] || 0;
+          if (!qty) return;
+          itemRows.push('<tr><td><strong>' + esc(p.nama) + '</strong><div class="pm-note">Paket Praktikum · ' + esc(p.info_label) + '</div></td><td class="r">' + qty + ' paket</td><td>' + badge(paketStatus(p)) + '</td></tr>');
+        });
+        ALAT_LIST.forEach((a) => {
+          const qty = pm.alat[String(a.id)] || 0;
+          if (!qty) return;
+          itemRows.push('<tr><td><strong>' + esc(a.nama) + '</strong><div class="pm-note">Alat · ' + esc(a.spesifikasi) + '</div></td><td class="r">' + qty + ' unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+        });
+        BAHAN_LIST.forEach((b) => {
+          const qty = pm.bahan[String(b.id)] || 0;
+          if (!qty) return;
+          itemRows.push('<tr><td><strong>' + esc(b.nama) + '</strong><div class="pm-note">Bahan (' + esc(b.sifat) + ') · ' + esc(b.spesifikasi) + '</div></td><td class="r">' + qty + ' ' + esc(b.satuan) + '</td><td>' + badge(demandBahan(b.id) <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+        });
+
+        return '<main class="pm-wrap narrow">' +
+          '<div class="pm-card">' +
+            '<h1>Periksa Pengajuan</h1>' +
+            '<p class="pm-muted" style="margin:0;">Pastikan semua data sudah benar sebelum mengirim ke petugas laboratorium.</p>' +
+            '<div class="pm-confirm-grid">' +
+              '<div class="pm-scroll"><table class="pm-tbl"><thead><tr><th colspan="2">Data pengajuan</th></tr></thead><tbody>' +
+                infoRows.map((r) => '<tr><th scope="row" style="width:40%;">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>').join('') +
+              '</tbody></table></div>' +
+              '<div>' +
+                '<div class="pm-scroll"><table class="pm-tbl"><caption>Ringkasan Item Peminjaman</caption><thead><tr><th>Paket / Alat / Bahan</th><th class="r">Jml</th><th>Status</th></tr></thead><tbody>' +
+                  itemRows.join('') +
+                '</tbody></table></div>' +
+                '<div class="pm-total"><span>Total alat</span><span>' + t.alatK + ' jenis (' + t.alatU + ' unit)</span></div>' +
+                '<div class="pm-total"><span>Total bahan</span><span>' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</span></div>' +
+                '<div class="pm-total"><span>Total keseluruhan</span><span>' + t.k + ' jenis (' + t.u + ' unit)</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pm-row" style="margin-top:16px;">' +
+              '<button type="button" class="pm-btn out" id="pm-edit-form">Ubah Pengajuan</button>' +
+              '<button type="button" class="pm-btn" id="pm-confirm-submit">Konfirmasi &amp; Kirim Pengajuan</button>' +
+            '</div>' +
+          '</div>' +
+        '</main>';
+      };
+
+      const submitRealForm = () => {
+        const problem = stockProblem();
+        if (problem) {
+          pm.alert = problem;
+          pm.step = 'katalog';
+          render();
+          return;
+        }
+
+        const addHidden = (name, value) => {
+          if (value === null || value === undefined || value === '') return;
+          const inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = name;
+          inp.value = String(value);
+          realInputs.appendChild(inp);
+        };
+
+        realInputs.innerHTML = '';
+        Object.entries(pm.F).forEach(([k, v]) => {
+          if (k === 'tanggal_rencana_kembali' && pm.F.jenis_peminjaman === JENIS_OPTIONS[0]) {
+            addHidden(k, pm.F.tanggal_pinjam);
+          } else {
+            addHidden(k, v);
+          }
+        });
+
+        let idx = 0;
+        Object.entries(pm.pk).forEach(([id, qty]) => {
+          if (!qty) return;
+          addHidden('paket[' + idx + '][paket_praktikum_id]', id);
+          addHidden('paket[' + idx + '][jumlah_paket]', qty);
+          idx++;
+        });
+
+        idx = 0;
+        Object.entries(pm.alat).forEach(([id, qty]) => {
+          if (!qty) return;
+          addHidden('alat[' + idx + '][jenis_alat_id]', id);
+          addHidden('alat[' + idx + '][jumlah]', qty);
+          idx++;
+        });
+
+        idx = 0;
+        Object.entries(pm.bahan).forEach(([id, qty]) => {
+          if (!qty) return;
+          addHidden('bahan[' + idx + '][bahan_habis_pakai_id]', id);
+          addHidden('bahan[' + idx + '][jumlah]', qty);
+          idx++;
+        });
+
+        realForm.submit();
+      };
+
+      const render = (keepSearchFocus = false) => {
+        syncStepPills();
+        if (pm.step === 'identitas') appEl.innerHTML = renderIdentitas();
+        else if (pm.step === 'katalog') appEl.innerHTML = renderKatalog();
+        else if (pm.step === 'form') appEl.innerHTML = renderFormJadwal();
+        else appEl.innerHTML = renderKonfirmasi();
+
+        appEl.querySelectorAll('[data-pm-field]').forEach((el) => {
+          const key = el.getAttribute('data-pm-field');
+          const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+          el.addEventListener(evt, () => {
+            pm.F[key] = el.value;
+            delete pm.errs[key];
+          });
+        });
+
+        if (pm.step === 'identitas') {
+          document.getElementById('pm-identity-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const errs = {};
+            if (!pm.F.nama_peminjam.trim()) errs.nama_peminjam = 'Wajib diisi';
+            if (!pm.F.nim_nip.trim()) errs.nim_nip = 'Wajib diisi';
+            if (!pm.F.kelas_prodi.trim()) errs.kelas_prodi = 'Wajib diisi';
+            if (pm.F.jumlah_anggota && (!Number.isInteger(Number(pm.F.jumlah_anggota)) || Number(pm.F.jumlah_anggota) < 1)) {
+              errs.jumlah_anggota = 'Minimal 1 orang';
+            }
+            pm.errs = errs;
+            if (Object.keys(errs).length) {
+              render();
+              return;
+            }
+            pm.step = 'katalog';
+            render();
+            window.scrollTo(0, 0);
+          });
+        }
+
+        if (pm.step === 'katalog') {
+          const searchEl = document.getElementById('pm-search-input');
+          if (searchEl) {
+            searchEl.addEventListener('input', (e) => {
+              pm.q = e.target.value;
+              render(true);
+            });
+            if (keepSearchFocus) {
+              searchEl.focus();
+              searchEl.setSelectionRange(searchEl.value.length, searchEl.value.length);
+            }
+          }
+
+          document.getElementById('pm-edit-identity')?.addEventListener('click', () => {
+            pm.step = 'identitas';
+            render();
+            window.scrollTo(0, 0);
+          });
+
+          document.getElementById('pm-reset-search')?.addEventListener('click', () => {
+            pm.q = '';
+            pm.filter = 'Semua';
+            render();
+          });
+
+          appEl.querySelectorAll('[data-pm-chip]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              pm.filter = btn.getAttribute('data-pm-chip');
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-detail-pkg]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const p = paketMap[btn.getAttribute('data-detail-pkg')];
+              if (!p) return;
+              const rows = p.komponen.map((k) => {
+                const kat = k.tipe_item === 'bahan' ? 'Bahan (' + k.sifat + ')' : 'Alat';
+                return '<tr><td>' + esc(k.nama) + '</td><td>' + esc(kat) + '</td><td>' + esc(k.spesifikasi) + '</td><td class="r">' + k.jumlah + ' ' + esc(k.satuan) + '</td></tr>';
+              }).join('');
+              openModal(
+                'Isi ' + p.nama,
+                '<p class="pm-muted" style="margin:0 0 10px;">' + esc(p.deskripsi || p.keterangan) + '</p>' +
+                '<div class="pm-scroll"><table class="pm-tbl"><thead><tr><th>Alat / Bahan</th><th>Kategori</th><th>Spesifikasi</th><th class="r">Jml</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
+                '<button type="button" class="pm-btn out sm" id="pm-modal-cancel">Tutup</button>' +
+                '<button type="button" class="pm-btn sm" id="pm-modal-add" ' + (!canAddPaket(p) ? 'disabled' : '') + '>Tambah Paket</button>'
+              );
+              document.getElementById('pm-modal-cancel')?.addEventListener('click', closeModal);
+              document.getElementById('pm-modal-add')?.addEventListener('click', () => {
+                if (canAddPaket(p)) {
+                  pm.pk[String(p.id)] = (pm.pk[String(p.id)] || 0) + 1;
+                  pm.alert = '';
+                  closeModal();
+                  render();
+                }
+              });
+            });
+          });
+
+          appEl.querySelectorAll('[data-add-pkg], [data-inc-pkg]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-add-pkg') || btn.getAttribute('data-inc-pkg');
+              const p = paketMap[id];
+              if (p && canAddPaket(p)) {
+                pm.pk[id] = (pm.pk[id] || 0) + 1;
+                pm.alert = '';
+                render();
+              }
+            });
+          });
+
+          appEl.querySelectorAll('[data-dec-pkg]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-dec-pkg');
+              const next = (pm.pk[id] || 0) - 1;
+              if (next > 0) pm.pk[id] = next;
+              else delete pm.pk[id];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-del-pkg]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              delete pm.pk[btn.getAttribute('data-del-pkg')];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-toggle-pkg]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-toggle-pkg');
+              pm.openPkg[id] = !pm.openPkg[id];
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-inc-alat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-inc-alat');
+              const a = alatMap[id];
+              if (a && demandAlat(id) < a.stok) {
+                pm.alat[id] = (pm.alat[id] || 0) + 1;
+                pm.alert = '';
+                render();
+              }
+            });
+          });
+
+          appEl.querySelectorAll('[data-dec-alat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-dec-alat');
+              const next = (pm.alat[id] || 0) - 1;
+              if (next > 0) pm.alat[id] = next;
+              else delete pm.alat[id];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-del-alat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              delete pm.alat[btn.getAttribute('data-del-alat')];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-inc-bahan]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-inc-bahan');
+              const b = bahanMap[id];
+              if (b && demandBahan(id) < b.stok) {
+                pm.bahan[id] = (pm.bahan[id] || 0) + 1;
+                pm.alert = '';
+                render();
+              }
+            });
+          });
+
+          appEl.querySelectorAll('[data-dec-bahan]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-dec-bahan');
+              const next = (pm.bahan[id] || 0) - 1;
+              if (next > 0) pm.bahan[id] = next;
+              else delete pm.bahan[id];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          appEl.querySelectorAll('[data-del-bahan]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              delete pm.bahan[btn.getAttribute('data-del-bahan')];
+              pm.alert = '';
+              render();
+            });
+          });
+
+          document.getElementById('pm-cart-submit')?.addEventListener('click', () => {
+            if (!totals().u) return;
+            const problem = stockProblem();
+            if (problem) {
+              pm.alert = problem;
+              render();
+              return;
+            }
+            pm.alert = '';
+            pm.step = 'form';
+            render();
+            window.scrollTo(0, 0);
+          });
+        }
+
+        if (pm.step === 'form') {
+          appEl.querySelectorAll('input[name="pm_jenis_radio"]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+              pm.F.jenis_peminjaman = radio.value;
+              delete pm.errs.jenis_peminjaman;
+              render();
+            });
+          });
+
+          document.getElementById('pm-back-katalog')?.addEventListener('click', () => {
+            pm.step = 'katalog';
+            render();
+            window.scrollTo(0, 0);
+          });
+
+          document.getElementById('pm-schedule-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const F = pm.F;
+            const errs = {};
+            const jIdx = JENIS_OPTIONS.indexOf(F.jenis_peminjaman);
+            if (jIdx < 0) errs.jenis_peminjaman = 'Pilih jenis peminjaman';
+            else {
+              if (!F.tanggal_pinjam) errs.tanggal_pinjam = 'Wajib diisi';
+              if (!F.waktu_mulai) errs.waktu_mulai = 'Wajib diisi';
+              if (!F.waktu_rencana_kembali) errs.waktu_rencana_kembali = 'Wajib diisi';
+              if (jIdx === 0 && !F.sesi) errs.sesi = 'Wajib diisi';
+              if (jIdx === 1) {
+                if (!F.tujuan_lokasi.trim()) errs.tujuan_lokasi = 'Wajib diisi';
+                if (!F.penanggung_jawab.trim()) errs.penanggung_jawab = 'Wajib diisi';
+                if (!F.tanggal_rencana_kembali) errs.tanggal_rencana_kembali = 'Wajib diisi';
+              }
+              if (jIdx === 2) {
+                if (!F.laboratorium_peminjam.trim()) errs.laboratorium_peminjam = 'Wajib diisi';
+                if (!F.penanggung_jawab.trim()) errs.penanggung_jawab = 'Wajib diisi';
+                if (!F.tujuan_lokasi.trim()) errs.tujuan_lokasi = 'Wajib diisi';
+                if (!F.tanggal_rencana_kembali) errs.tanggal_rencana_kembali = 'Wajib diisi';
+              }
+              if (F.tanggal_pinjam && F.tanggal_pinjam < TODAY) errs.tanggal_pinjam = 'Tidak boleh sebelum hari ini';
+              if (jIdx > 0 && F.tanggal_pinjam && F.tanggal_rencana_kembali && F.tanggal_rencana_kembali < F.tanggal_pinjam) {
+                errs.tanggal_rencana_kembali = 'Tidak boleh sebelum tanggal peminjaman';
+              }
+              const sameDay = jIdx === 0 || F.tanggal_pinjam === F.tanggal_rencana_kembali;
+              if (sameDay && F.waktu_mulai && F.waktu_rencana_kembali && F.waktu_rencana_kembali <= F.waktu_mulai) {
+                errs.waktu_rencana_kembali = 'Harus setelah waktu peminjaman';
+              }
+            }
+
+            pm.errs = errs;
+            pm.alert = stockProblem();
+            if (!totals().u) pm.alert = 'Pilih paket, alat, atau bahan di Katalog terlebih dahulu.';
+            if (Object.keys(errs).length || pm.alert) {
+              render();
+              return;
+            }
+            pm.step = 'konfirmasi';
+            render();
+            window.scrollTo(0, 0);
+          });
+        }
+
+        if (pm.step === 'konfirmasi') {
+          document.getElementById('pm-edit-form')?.addEventListener('click', () => {
+            pm.step = 'form';
+            render();
+            window.scrollTo(0, 0);
+          });
+          document.getElementById('pm-confirm-submit')?.addEventListener('click', submitRealForm);
+        }
+      };
+
+      cartShortcut?.addEventListener('click', () => {
+        document.getElementById('pm-cart')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      render();
+    })();
+  </script>
+@endpush
