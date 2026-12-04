@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class LaporanKerusakan extends Model
+{
+    protected $table = 'laporan_kerusakan';
+
+    protected $primaryKey = 'id_kerusakan';
+
+    protected $guarded = ['id_kerusakan'];
+
+    public function unitAlat(): BelongsTo
+    {
+        return $this->belongsTo(UnitAlat::class, 'unit_alat_id');
+    }
+
+    public function bahanHabisPakai(): BelongsTo
+    {
+        return $this->belongsTo(BahanHabisPakai::class, 'bahan_habis_pakai_id');
+    }
+
+    public function plpTeknisi(): BelongsTo
+    {
+        return $this->belongsTo(PlpTeknisi::class, 'plp_teknisi_id');
+    }
+}
