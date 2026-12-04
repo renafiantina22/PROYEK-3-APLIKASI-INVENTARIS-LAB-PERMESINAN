@@ -7,6 +7,7 @@ use App\Models\JenisAlat;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
 use App\Models\UnitAlat;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,15 +65,11 @@ class AlatController extends Controller
 
     public function create(Request $request): View
     {
-        return view('alat.create', [
-            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
-            'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
-            'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
-            'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
+        return view('alat.create', array_merge($this->formDependencies(), [
             'defaultAreaId' => $request->integer('area_id') ?: null,
             'defaultLemariId' => $request->integer('lemari_id') ?: null,
             'defaultRakId' => $request->integer('rak_id') ?: null,
-        ]);
+        ]));
     }
 
     public function store(Request $request): RedirectResponse
@@ -116,22 +113,31 @@ class AlatController extends Controller
 
     public function show(Request $request, UnitAlat $unitAlat): View
     {
-        $unitAlat->load(['jenisAlat', 'area', 'lemari', 'rak', 'riwayat.user']);
-
-        return view('alat.show', [
-            'unit' => $unitAlat,
-            'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
-            'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
-            'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
-            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
-            'readOnly' => ! $request->user()?->hasRole('admin'),
-            'canAddRiwayat' => $request->user()?->hasRole(['admin', 'plp_teknisi']) ?? false,
+        $unitAlat->load([
+            'jenisAlat',
+            'area',
+            'lemari',
+            'rak',
+            'riwayat.user',
+            'jadwalPerawatan',
+            'laporanKerusakan.plpTeknisi.user',
         ]);
+
+        $isAdmin = $request->user()?->hasRole('admin') ?? false;
+        $canManage = $isAdmin && $request->boolean('kelola');
+
+        return view('alat.show', array_merge($this->formDependencies(), [
+            'unit' => $unitAlat,
+            'readOnly' => ! $isAdmin,
+            'canManage' => $canManage,
+            'canAddRiwayat' => $request->user()?->hasRole('admin', 'plp_teknisi') ?? false,
+        ]));
     }
 
     public function update(Request $request, UnitAlat $unitAlat): RedirectResponse
     {
         $validated = $request->validate([
+            'kode_inventaris' => ['required', 'string', 'max:30', Rule::unique('unit_alat', 'kode_inventaris')->ignore($unitAlat->id)],
             'jenis_alat_id' => ['required', 'exists:jenis_alat,id'],
             'merek' => ['nullable', 'string', 'max:100'],
             'area_id' => ['required', 'exists:area_penyimpanan,id'],
@@ -144,6 +150,7 @@ class AlatController extends Controller
         ]);
 
         $unitAlat->load(['area', 'lemari', 'rak']);
+        $oldKode = $unitAlat->kode_inventaris;
         $oldLocation = $unitAlat->lokasiLabel();
         $oldKondisi = $unitAlat->kondisi;
         $oldStatus = $unitAlat->status;
@@ -157,6 +164,7 @@ class AlatController extends Controller
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat', $unitAlat->gambar);
 
         $unitAlat->update([
+            'kode_inventaris' => $validated['kode_inventaris'],
             'jenis_alat_id' => (int) $validated['jenis_alat_id'],
             'merek' => $validated['merek'] ?? null,
             'area_id' => $areaId,
@@ -171,6 +179,9 @@ class AlatController extends Controller
         $unitAlat->load(['area', 'lemari', 'rak']);
         $newLocation = $unitAlat->lokasiLabel();
         $changes = [];
+        if ($oldKode !== $unitAlat->kode_inventaris) {
+            $changes[] = "kode diubah menjadi {$unitAlat->kode_inventaris}";
+        }
         if ($oldLocation !== $newLocation) {
             $changes[] = "lokasi dipindah ke {$newLocation}";
         }
@@ -188,7 +199,7 @@ class AlatController extends Controller
             );
         }
 
-        return redirect()->route('alat.show', $unitAlat)
+        return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
             ->with('success', "Data unit {$unitAlat->kode_inventaris} berhasil diperbarui.");
     }
 
@@ -207,22 +218,50 @@ class AlatController extends Controller
             'kejadian' => $validated['kejadian'],
         ]);
 
-        return redirect()->route('alat.show', $unitAlat)
+        return redirect()->route('alat.show', $request->boolean('kelola') ? ['unitAlat' => $unitAlat, 'kelola' => 1] : $unitAlat)
             ->with('success', 'Catatan riwayat unit alat berhasil ditambahkan.');
     }
 
     public function destroy(UnitAlat $unitAlat): RedirectResponse
     {
         if ($unitAlat->status === 'Dipinjam') {
-            return redirect()->route('alat.show', $unitAlat)
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
                 ->with('error', 'Unit yang sedang dipinjam tidak dapat dihapus.');
         }
 
-        $kode = $unitAlat->kode_inventaris;
-        UnitAlat::removeStoredFile($unitAlat->gambar);
-        $unitAlat->delete();
+        if ($unitAlat->jadwalPerawatan()->exists() || $unitAlat->laporanKerusakan()->exists()) {
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
+                ->with('error', 'Unit alat tidak dapat dihapus karena masih terkait dengan jadwal perawatan atau laporan kerusakan.');
+        }
 
-        return redirect()->route('alat.index')
+        $kode = $unitAlat->kode_inventaris;
+        $gambar = $unitAlat->gambar;
+        $lokasiParams = array_filter([
+            'area_id' => $unitAlat->area_id,
+            'lemari_id' => $unitAlat->lemari_id,
+            'rak_id' => $unitAlat->rak_id,
+        ]);
+
+        try {
+            $unitAlat->delete();
+        } catch (QueryException) {
+            return redirect()->route('alat.show', ['unitAlat' => $unitAlat, 'kelola' => 1])
+                ->with('error', 'Unit alat tidak dapat dihapus karena masih digunakan pada data peminjaman.');
+        }
+
+        UnitAlat::removeStoredFile($gambar);
+
+        return redirect()->route('lokasi.index', $lokasiParams)
             ->with('success', "Unit alat {$kode} berhasil dihapus.");
+    }
+
+    private function formDependencies(): array
+    {
+        return [
+            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
+            'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
+            'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
+            'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
+        ];
     }
 }

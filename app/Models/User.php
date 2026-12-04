@@ -58,26 +58,48 @@ class User extends Authenticatable
         return $this->hasOne(Peminjam::class, 'user_id');
     }
 
-    public function hasRole(string ...$roles): bool
+    public function hasRole(string|array ...$roles): bool
     {
         $aliases = [
             'plp' => 'plp_teknisi',
         ];
 
+        $flatRoles = [];
+        foreach ($roles as $role) {
+            if (is_array($role)) {
+                foreach ($role as $item) {
+                    $flatRoles[] = (string) $item;
+                }
+            } else {
+                $flatRoles[] = $role;
+            }
+        }
+
         $normalized = array_map(
             fn (string $role) => $aliases[$role] ?? $role,
-            $roles
+            $flatRoles
         );
 
         $kode = $this->tipe_akun ?? $this->peran?->kode;
 
         return $kode !== null && (
-            in_array($kode, $roles, true) || in_array($kode, $normalized, true)
+            in_array($kode, $flatRoles, true) || in_array($kode, $normalized, true)
         );
     }
 
     public function isAktif(): bool
     {
         return $this->status === 'Aktif';
+    }
+
+    public function roleLabel(): string
+    {
+        return $this->peran?->nama ?? match ($this->tipe_akun) {
+            'admin' => 'Admin',
+            'plp_teknisi' => 'PLP / Teknisi',
+            'kalab' => 'Kalab',
+            'peminjam' => 'Peminjam',
+            default => 'Staf Lab',
+        };
     }
 }

@@ -4,7 +4,7 @@
 @section('page_title', 'Tambah Alat')
 
 @section('header_actions')
-  <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">← Kembali ke Daftar</a>
+  <a href="{{ route('alat.index') }}" class="btn btn-back btn-sm">← Kembali ke Daftar</a>
 @endsection
 
 @section('content')
@@ -134,7 +134,7 @@
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button type="submit" name="action" value="save" class="btn btn-primary">Simpan</button>
           <button type="submit" name="action" value="more" class="btn btn-outline">Simpan &amp; tambah lagi</button>
-          <a href="{{ route('alat.index') }}" class="btn btn-outline">Batal</a>
+          <a href="{{ route('alat.index') }}" class="btn btn-back">Batal</a>
         </div>
       </form>
     @endif

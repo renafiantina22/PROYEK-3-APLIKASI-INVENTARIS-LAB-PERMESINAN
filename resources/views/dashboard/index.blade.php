@@ -5,38 +5,447 @@
 
 @section('content')
   @php
+    $isAdmin = $user->hasRole('admin');
+    $isPlp = $user->hasRole('plp_teknisi');
+    $isKalab = $user->hasRole('kalab');
+
     $roleLabel = $user->peran?->nama ?? match ($user->tipe_akun) {
         'admin' => 'Admin',
         'plp_teknisi' => 'PLP / Teknisi',
         'kalab' => 'Kalab',
-        'peminjam' => 'Peminjam',
         default => 'Staf Lab',
     };
+
+    $stokPerluPengadaan = $bahanStats['menipis'] + $bahanStats['habis'];
+    $alatBermasalahCount = $unitStats['rusak'] + $unitStats['tidakTersedia'];
+
+    if ($isPlp) {
+        $statCards = [
+            [
+                'label' => 'Pengajuan Peminjaman',
+                'value' => $peminjamanStats['diajukan'],
+                'hint' => 'Menunggu persetujuan PLP',
+                'accent' => 'stat-accent-blue',
+                'href' => \Illuminate\Support\Facades\Route::has('persetujuan.index') ? route('persetujuan.index') : null,
+            ],
+            [
+                'label' => 'Peminjaman Berjalan',
+                'value' => $peminjamanStats['aktif'],
+                'hint' => $peminjamanStats['terlambat'] . ' peminjaman terlambat',
+                'accent' => 'stat-accent-violet',
+                'href' => \Illuminate\Support\Facades\Route::has('pengembalian.index') ? route('pengembalian.index') : null,
+            ],
+            [
+                'label' => 'Perawatan Mendesak',
+                'value' => $perawatanStats['jatuhTempo'],
+                'hint' => 'Jatuh tempo atau segera dirawat',
+                'accent' => 'stat-accent-orange',
+                'href' => \Illuminate\Support\Facades\Route::has('perawatan.jadwal.index') ? route('perawatan.jadwal.index', ['filter' => 'jatuh-tempo']) : null,
+            ],
+            [
+                'label' => 'Jadwal Terjadwal',
+                'value' => $perawatanStats['terjadwal'],
+                'hint' => 'Jadwal perawatan rutin',
+                'accent' => 'stat-accent-green',
+                'href' => \Illuminate\Support\Facades\Route::has('perawatan.jadwal.index') ? route('perawatan.jadwal.index', ['filter' => 'terjadwal']) : null,
+            ],
+            [
+                'label' => 'Laporan Kerusakan Aktif',
+                'value' => $kerusakanStats['aktif'],
+                'hint' => 'Dari total ' . $kerusakanStats['total'] . ' laporan',
+                'accent' => 'stat-accent-coral',
+                'href' => \Illuminate\Support\Facades\Route::has('kerusakan.index') ? route('kerusakan.index') : null,
+            ],
+            [
+                'label' => 'Unit Alat Tersedia',
+                'value' => $unitStats['tersedia'],
+                'hint' => 'Dari ' . $unitStats['total'] . ' unit (' . $unitStats['dipinjam'] . ' dipinjam)',
+                'accent' => 'stat-accent-blue',
+                'href' => route('alat.index', ['status' => 'Tersedia']),
+            ],
+            [
+                'label' => 'Alat Rusak / Tdk Tersedia',
+                'value' => $alatBermasalahCount,
+                'hint' => $unitStats['rusak'] . ' kondisi rusak',
+                'accent' => 'stat-accent-orange',
+                'href' => route('alat.index', ['status' => 'Tidak tersedia']),
+            ],
+            [
+                'label' => 'Stok Menipis & Habis',
+                'value' => $stokPerluPengadaan,
+                'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
+                'accent' => 'stat-accent-green',
+                'href' => route('bahan.index', ['status' => 'Stok menipis']),
+            ],
+        ];
+    } elseif ($isKalab) {
+        $statCards = [
+            [
+                'label' => 'Total Unit Alat',
+                'value' => $unitStats['total'],
+                'hint' => $unitStats['jenisAlat'] . ' jenis alat terdaftar',
+                'accent' => 'stat-accent-blue',
+                'href' => route('alat.index'),
+            ],
+            [
+                'label' => 'Unit Alat Tersedia',
+                'value' => $unitStats['tersedia'],
+                'hint' => 'Siap dipakai praktikum',
+                'accent' => 'stat-accent-green',
+                'href' => route('alat.index', ['status' => 'Tersedia']),
+            ],
+            [
+                'label' => 'Unit Sedang Dipinjam',
+                'value' => $unitStats['dipinjam'],
+                'hint' => $peminjamanStats['aktif'] . ' peminjaman berjalan',
+                'accent' => 'stat-accent-violet',
+                'href' => route('alat.index', ['status' => 'Dipinjam']),
+            ],
+            [
+                'label' => 'Unit Kondisi Rusak',
+                'value' => $unitStats['rusak'],
+                'hint' => $unitStats['tidakTersedia'] . ' unit tidak tersedia',
+                'accent' => 'stat-accent-coral',
+                'href' => route('alat.index', ['status' => 'Tidak tersedia']),
+            ],
+            [
+                'label' => 'Laporan Kerusakan Aktif',
+                'value' => $kerusakanStats['aktif'],
+                'hint' => 'Dari total ' . $kerusakanStats['total'] . ' laporan',
+                'accent' => 'stat-accent-orange',
+                'href' => null,
+            ],
+            [
+                'label' => 'Perawatan Mendesak',
+                'value' => $perawatanStats['jatuhTempo'],
+                'hint' => $perawatanStats['terjadwal'] . ' jadwal rutin terjadwal',
+                'accent' => 'stat-accent-blue',
+                'href' => null,
+            ],
+            [
+                'label' => 'Total Barang Habis Pakai',
+                'value' => $bahanStats['total'],
+                'hint' => $bahanStats['tersedia'] . ' barang stok tersedia',
+                'accent' => 'stat-accent-green',
+                'href' => route('bahan.index'),
+            ],
+            [
+                'label' => 'Stok Menipis & Habis',
+                'value' => $stokPerluPengadaan,
+                'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
+                'accent' => 'stat-accent-orange',
+                'href' => route('bahan.index', ['status' => 'Stok menipis']),
+            ],
+        ];
+    } else {
+        $statCards = [
+            [
+                'label' => 'Total Unit Alat',
+                'value' => $unitStats['total'],
+                'hint' => $unitStats['jenisAlat'] . ' jenis alat terdaftar',
+                'accent' => 'stat-accent-blue',
+                'href' => route('alat.index'),
+            ],
+            [
+                'label' => 'Unit Alat Tersedia',
+                'value' => $unitStats['tersedia'],
+                'hint' => 'Siap digunakan di laboratorium',
+                'accent' => 'stat-accent-green',
+                'href' => route('alat.index', ['status' => 'Tersedia']),
+            ],
+            [
+                'label' => 'Unit Sedang Dipinjam',
+                'value' => $unitStats['dipinjam'],
+                'hint' => $peminjamanStats['aktif'] . ' peminjaman aktif',
+                'accent' => 'stat-accent-violet',
+                'href' => route('alat.index', ['status' => 'Dipinjam']),
+            ],
+            [
+                'label' => 'Alat Rusak / Tdk Tersedia',
+                'value' => $alatBermasalahCount,
+                'hint' => $unitStats['rusak'] . ' kondisi rusak',
+                'accent' => 'stat-accent-coral',
+                'href' => route('alat.index', ['status' => 'Tidak tersedia']),
+            ],
+            [
+                'label' => 'Total Barang Habis Pakai',
+                'value' => $bahanStats['total'],
+                'hint' => $bahanStats['tersedia'] . ' barang stok tersedia',
+                'accent' => 'stat-accent-green',
+                'href' => route('bahan.index'),
+            ],
+            [
+                'label' => 'Stok Menipis & Habis',
+                'value' => $stokPerluPengadaan,
+                'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
+                'accent' => 'stat-accent-orange',
+                'href' => route('bahan.index', ['status' => 'Stok menipis']),
+            ],
+            [
+                'label' => 'Perawatan Mendesak',
+                'value' => $perawatanStats['jatuhTempo'],
+                'hint' => $perawatanStats['terjadwal'] . ' jadwal rutin terjadwal',
+                'accent' => 'stat-accent-blue',
+                'href' => null,
+            ],
+            [
+                'label' => 'Laporan Kerusakan Aktif',
+                'value' => $kerusakanStats['aktif'],
+                'hint' => 'Dari total ' . $kerusakanStats['total'] . ' laporan',
+                'accent' => 'stat-accent-coral',
+                'href' => \Illuminate\Support\Facades\Route::has('kerusakan.index') ? route('kerusakan.index') : null,
+            ],
+        ];
+    }
   @endphp
 
   <div class="stack-16">
     <div class="mumtaz-greeting-row">
       <div>
         <h2 class="mumtaz-greeting-title">Halo, {{ explode(',', $user->name)[0] }}!</h2>
-        <p class="mumtaz-greeting-sub">Selamat datang di sistem Inventaris Lab Permesinan sebagai {{ $roleLabel }}.</p>
+        <p class="mumtaz-greeting-sub">Ringkasan inventaris dan operasional Lab Permesinan untuk peran {{ $roleLabel }}.</p>
       </div>
-      <span class="mumtaz-lab-pill">
-        <span>Lab Permesinan</span>
-      </span>
-    </div>
-
-    <section class="card">
-      <h2 class="card-title">Status Autentikasi &amp; Peran</h2>
-      <div class="approval-meta-grid">
-        <div><span>Nama Akun</span><strong>{{ $user->name }}</strong></div>
-        <div><span>Username</span><strong>{{ $user->username }}</strong></div>
-        <div><span>Peran Aktif</span><strong>{{ $roleLabel }}</strong></div>
-        <div><span>Status Akun</span><strong>{{ $user->status }}</strong></div>
-        @if ($user->peminjam)
-          <div><span>Identitas Terminal</span><strong>{{ $user->peminjam->identitas_terminal }}</strong></div>
-          <div><span>Keterangan Terminal</span><strong>{{ $user->peminjam->keterangan_terminal ?? '-' }}</strong></div>
+      <div class="dash-quick-bar">
+        <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
+        @if ($isPlp)
+          @if (\Illuminate\Support\Facades\Route::has('perawatan.jadwal.index'))
+            <a href="{{ route('perawatan.jadwal.index') }}" class="btn btn-primary btn-sm">Jadwal Perawatan</a>
+          @endif
+          @if (\Illuminate\Support\Facades\Route::has('kerusakan.create'))
+            <a href="{{ route('kerusakan.create') }}" class="btn btn-outline btn-sm">Lapor Kerusakan</a>
+          @endif
+        @elseif ($isKalab)
+          <a href="{{ route('alat.index') }}" class="btn btn-primary btn-sm">Lihat Daftar Alat</a>
+          <a href="{{ route('bahan.index') }}" class="btn btn-outline btn-sm">Lihat Daftar Barang</a>
         @endif
       </div>
-    </section>
+    </div>
+
+    <div class="dash-kpi-row">
+      @foreach ($statCards as $card)
+        @if ($card['href'])
+          <a href="{{ $card['href'] }}" class="stat-card stat-card-interactive stat-card-link {{ $card['accent'] }}">
+            <div class="stat-label"><span class="stat-label-text">{{ $card['label'] }}</span></div>
+            <div class="stat-value">{{ $card['value'] }}</div>
+            <div class="stat-hint">{{ $card['hint'] }}</div>
+          </a>
+        @else
+          <div class="stat-card {{ $card['accent'] }}">
+            <div class="stat-label"><span class="stat-label-text">{{ $card['label'] }}</span></div>
+            <div class="stat-value">{{ $card['value'] }}</div>
+            <div class="stat-hint">{{ $card['hint'] }}</div>
+          </div>
+        @endif
+      @endforeach
+    </div>
+
+    @if ($isAdmin)
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Stok Barang Perlu Perhatian</h2>
+          <a href="{{ route('bahan.index') }}" class="btn btn-outline btn-sm">Lihat Semua</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Barang</th>
+                <th>Lokasi</th>
+                <th>Stok</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($stokMenipisItems as $item)
+                <tr>
+                  <td>
+                    <div><strong>{{ $item->nama }}</strong></div>
+                    <div class="meta-note">{{ $item->kode }}</div>
+                  </td>
+                  <td>{{ $item->lokasiLabel() ?: '-' }}</td>
+                  <td><strong>{{ $item->stok }}</strong> {{ $item->satuan }} <span class="meta-note">(min {{ $item->min_stok }})</span></td>
+                  <td>
+                    <span class="badge {{ $item->status === 'Habis' ? 'badge-danger' : 'badge-warn' }}">{{ $item->status }}</span>
+                  </td>
+                  <td>
+                    <a href="{{ route('bahan.edit', $item) }}" class="btn btn-outline btn-sm">Kelola</a>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Semua stok barang masih di atas batas minimum.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Unit Alat Rusak / Tidak Tersedia</h2>
+          <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">Daftar Alat</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Unit Alat</th>
+                <th>Merek</th>
+                <th>Lokasi</th>
+                <th>Kondisi</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($alatBermasalah as $unit)
+                <tr>
+                  <td>
+                    <span class="inv-code">{{ $unit->kode_inventaris }}</span>
+                    <div><strong>{{ $unit->jenisAlat?->nama ?? '-' }}</strong></div>
+                  </td>
+                  <td>{{ $unit->merek ?: '-' }}</td>
+                  <td>{{ $unit->lokasiLabel() ?: '-' }}</td>
+                  <td>
+                    <span class="badge {{ $unit->kondisi === 'Rusak' ? 'badge-danger' : 'badge-warn' }}">{{ $unit->kondisi }} · {{ $unit->status }}</span>
+                  </td>
+                  <td>
+                    <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Detail</a>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Tidak ada unit alat yang rusak atau tidak tersedia.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Jadwal Perawatan Terdekat</h2>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Unit Alat</th>
+                <th>Jenis Perawatan</th>
+                <th>Periode</th>
+                <th>Jadwal</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($jadwalPerawatanDekat as $jadwal)
+                <tr>
+                  <td>
+                    <span class="inv-code">{{ $jadwal->unitAlat?->kode_inventaris ?? '-' }}</span>
+                    <div><strong>{{ $jadwal->unitAlat?->jenisAlat?->nama ?? '-' }}</strong></div>
+                  </td>
+                  <td>{{ $jadwal->jenis_perawatan }}</td>
+                  <td>{{ $jadwal->periode }}</td>
+                  <td>{{ $jadwal->jadwal_berikutnya?->format('d M Y') ?? '-' }}</td>
+                  <td>
+                    @php
+                      $jadwalBadge = match ($jadwal->status_jadwal) {
+                          'Jatuh tempo' => 'badge-danger',
+                          'Segera' => 'badge-warn',
+                          default => 'badge-info',
+                      };
+                    @endphp
+                    <span class="badge {{ $jadwalBadge }}">{{ $jadwal->status_jadwal }}</span>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Belum ada jadwal perawatan tercatat.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Laporan Kerusakan Terbaru</h2>
+          @if (\Illuminate\Support\Facades\Route::has('kerusakan.index'))
+            <a href="{{ route('kerusakan.index') }}" class="btn btn-outline btn-sm">Lihat Semua Laporan</a>
+          @endif
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Kerusakan</th>
+                <th>Tingkat</th>
+                <th>Pelapor</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($kerusakanTerbaru as $laporan)
+                <tr>
+                  <td><strong>{{ $laporan->nama_alat_unit }}</strong></td>
+                  <td>{{ $laporan->bagian_rusak }}</td>
+                  <td><span class="badge {{ $laporan->tingkat_kerusakan === 'Berat' ? 'badge-danger' : 'badge-warn' }}">{{ $laporan->tingkat_kerusakan }}</span></td>
+                  <td>{{ $laporan->plpTeknisi?->user?->name ?? '-' }}</td>
+                  <td>
+                    <span class="badge {{ in_array($laporan->status, ['Selesai', 'Diperbaiki'], true) ? 'badge-ok' : 'badge-info' }}">{{ $laporan->status }}</span>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Belum ada laporan kerusakan.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Riwayat Aktivitas Alat Terbaru</h2>
+          <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">Telusuri Alat</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Unit Alat</th>
+                <th>Kejadian</th>
+                <th>Keterangan</th>
+                <th>Petugas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($riwayatTerbaru as $riwayat)
+                <tr>
+                  <td>{{ $riwayat->tanggal_kejadian?->format('d M Y') ?? '-' }}</td>
+                  <td>
+                    <span class="inv-code">{{ $riwayat->unitAlat?->kode_inventaris ?? '-' }}</span>
+                    <div class="meta-note">{{ $riwayat->unitAlat?->jenisAlat?->nama ?? '-' }}</div>
+                  </td>
+                  <td><span class="badge badge-neutral">{{ $riwayat->jenis_kejadian }}</span></td>
+                  <td>{{ $riwayat->kejadian }}</td>
+                  <td>{{ $riwayat->user?->name ?? 'Sistem' }}</td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Belum ada riwayat aktivitas alat.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+    @endif
   </div>
 @endsection

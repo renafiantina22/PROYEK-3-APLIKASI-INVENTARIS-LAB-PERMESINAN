@@ -22,7 +22,7 @@
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Jenis Alat</h2>
-          <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null])) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null])) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         <form method="POST" action="{{ route('jenis-alat.store') }}" class="stack-16">
           @csrf

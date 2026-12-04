@@ -55,11 +55,16 @@
       </div>
     @endif
 
+    <div class="lokasi-split {{ in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true) ? 'lokasi-split-open' : '' }}">
+      @if (in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true))
+        <aside class="lokasi-form-panel">
+    @endif
+
     @if ($tambah === 'area')
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Area Penyimpanan</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         <form method="POST" action="{{ route('lokasi.area.store') }}" class="stack-16">
           @csrf
@@ -89,7 +94,7 @@
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Lemari</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         @if ($allAreas->isEmpty())
           <p class="inventory-empty">Belum ada Area. Tambahkan Area terlebih dahulu lewat tombol <strong>+ Tambah ▾ → Area</strong>.</p>
@@ -131,7 +136,7 @@
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Rak Penyimpanan</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         @if ($allLemaris->isEmpty())
           <p class="inventory-empty">Belum ada Lemari. Tambahkan Lemari terlebih dahulu lewat tombol <strong>+ Tambah ▾ → Lemari</strong>.</p>
@@ -176,7 +181,7 @@
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Unit Alat ke Lokasi</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         @if ($allAreas->isEmpty())
           <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
@@ -293,7 +298,7 @@
       <section class="card">
         <div class="inventory-card-head">
           <h2 class="card-title">Tambah Barang / Bahan ke Lokasi</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
+          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
         @if ($allAreas->isEmpty())
           <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
@@ -384,6 +389,10 @@
       </section>
     @endif
 
+    @if (in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true))
+        </aside>
+    @endif
+
     <div class="card explorer-card">
       <div class="explorer-header-row">
         <div>
@@ -440,7 +449,7 @@
         </div>
 
         @if ($selectedArea)
-          <a href="{{ route('lokasi.index', $backParams) }}" class="btn btn-outline btn-sm win-up-btn">← Kembali</a>
+          <a href="{{ route('lokasi.index', $backParams) }}" class="btn btn-back btn-sm win-up-btn">← Kembali</a>
         @endif
       </div>
 
@@ -546,7 +555,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif
@@ -630,7 +639,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif
@@ -690,7 +699,7 @@
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
                   <td>
                     @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                      <a href="{{ route('alat.show', ['unitAlat' => $unit, 'kelola' => 1]) }}" class="btn btn-outline btn-sm">Kelola</a>
                     @else
                       <span class="meta-note">Unit alat</span>
                     @endif
@@ -734,6 +743,7 @@
           </tbody>
         </table>
       </div>
+    </div>
     </div>
   </div>
 @endsection

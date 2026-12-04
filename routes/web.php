@@ -10,6 +10,8 @@ use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
+use App\Http\Controllers\PenggunaController;
+use App\Http\Controllers\PersetujuanPeminjamanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JadwalPerawatanController;
@@ -186,6 +188,26 @@ Route::middleware(['auth', 'role:plp_teknisi'])
             ->name('destroy');
     });
 
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('persetujuan')
+    ->name('persetujuan.')
+    ->group(function () {
+        Route::get('/', [PersetujuanPeminjamanController::class, 'index'])
+            ->name('index');
+
+        Route::post('/{peminjaman}/setujui', [PersetujuanPeminjamanController::class, 'approve'])
+            ->name('approve');
+
+        Route::post('/{peminjaman}/tolak', [PersetujuanPeminjamanController::class, 'reject'])
+            ->name('reject');
+
+        Route::put('/{peminjaman}/rincian/{rincian}', [PersetujuanPeminjamanController::class, 'updateItem'])
+            ->name('rincian.update');
+
+        Route::delete('/{peminjaman}/rincian/{rincian}', [PersetujuanPeminjamanController::class, 'destroyItem'])
+            ->name('rincian.destroy');
+    });
+
 Route::middleware(['auth', 'role:peminjam'])
     ->prefix('peminjam')
     ->name('peminjam.')
@@ -199,3 +221,13 @@ Route::middleware(['auth', 'role:peminjam'])
         Route::get('/sukses/{peminjaman}', [PeminjamPortalController::class, 'success'])
             ->name('success');
     });
+
+Route::middleware(['auth', 'role:admin'])->prefix('pengguna')->name('pengguna.')->group(function () {
+    Route::get('/', [PenggunaController::class, 'index'])->name('index');
+    Route::get('/tambah', [PenggunaController::class, 'create'])->name('create');
+    Route::post('/', [PenggunaController::class, 'store'])->name('store');
+    Route::get('/{pengguna}/edit', [PenggunaController::class, 'edit'])->name('edit');
+    Route::put('/{pengguna}', [PenggunaController::class, 'update'])->name('update');
+    Route::patch('/{pengguna}/status', [PenggunaController::class, 'toggleStatus'])->name('toggle-status');
+    Route::delete('/{pengguna}', [PenggunaController::class, 'destroy'])->name('destroy');
+});

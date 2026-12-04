@@ -990,6 +990,7 @@ data,
 .shell-actions-slot {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 0.5rem;
 }
 
@@ -998,9 +999,9 @@ data,
 }
 
 .nav-search-trigger {
-  display: flex;
-  height: 2.25rem; 
-  width: 15rem; 
+  display: inline-flex;
+  height: 2.25rem;
+  width: clamp(10.5rem, 18vw, 14rem);
   flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
@@ -1009,16 +1010,22 @@ data,
   background: var(--color-surface);
   padding: 0 0.625rem;
   color: var(--color-muted);
-  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .nav-search-trigger:hover {
-  border-color: oklch(0.5 0.012 160 / 0.4);
+  border-color: var(--color-primary);
   color: var(--color-text);
+  box-shadow: 0 0 0 2px var(--color-primary-subtle);
 }
 
 .nav-search-placeholder {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
   font-size: var(--text-body);
 }
@@ -1247,6 +1254,18 @@ data,
 
 .btn-danger-outline:hover:not(:disabled) {
   background: var(--color-danger-subtle);
+}
+
+.btn-back {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+  border: 1px solid color-mix(in oklab, var(--color-danger) 35%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-back:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-danger) 16%, transparent);
+  border-color: color-mix(in oklab, var(--color-danger) 55%, transparent);
 }
 
 .icon-btn {
@@ -2677,11 +2696,13 @@ tbody tr:hover td {
 .cmd-overlay {
   align-items: flex-start;
   padding-top: max(1rem, 12vh);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .cmd-dialog {
   width: 100%;
-  max-width: 32rem; 
+  max-width: 34rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -2695,7 +2716,7 @@ tbody tr:hover td {
   align-items: center;
   gap: 0.625rem;
   padding: 0 1rem;
-  border-bottom: 2px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   color: var(--color-muted);
   transition: border-color var(--duration-fast) var(--ease-out);
 }
@@ -2706,7 +2727,7 @@ tbody tr:hover td {
 
 .cmd-input {
   flex: 1;
-  height: 3rem; 
+  height: 3.125rem;
   border: none;
   background: transparent;
   color: var(--color-text);
@@ -2721,14 +2742,15 @@ tbody tr:hover td {
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-surface-muted);
-  padding: 0.125rem 0.375rem;
+  padding: 0.125rem 0.5rem;
   font-family: var(--font-sans);
   font-size: var(--text-meta);
   color: var(--color-muted);
+  cursor: pointer;
 }
 
 .cmd-results {
-  max-height: min(20rem, 60dvh);
+  max-height: min(22rem, 60dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.5rem;
@@ -2737,7 +2759,7 @@ tbody tr:hover td {
 .cmd-option {
   width: 100%;
   display: flex;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -2747,6 +2769,8 @@ tbody tr:hover td {
   background: transparent;
   color: var(--color-text);
   text-align: left;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .cmd-option:hover,
@@ -3957,4 +3981,89 @@ header.pm-top {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   display: block;
+}
+
+.lokasi-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.lokasi-split-open {
+  grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr);
+}
+
+.lokasi-split-open .explorer-card {
+  order: 1;
+}
+
+.lokasi-form-panel {
+  order: 2;
+  position: sticky;
+  top: 5rem;
+}
+
+.lokasi-form-panel .grid-3,
+.lokasi-form-panel .grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1023px) {
+  .lokasi-split-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lokasi-form-panel {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .lokasi-form-panel .grid-2,
+  .lokasi-form-panel .grid-3,
+  .lokasi-form-panel .grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dash-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dash-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1023px) {
+  .dash-kpi-row .stat-card {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .dash-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 479px) {
+  .dash-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stat-card-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.dash-table-scroll {
+  width: 100%;
+  overflow-x: auto;
 }
