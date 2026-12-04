@@ -25,4 +25,23 @@ class AreaPenyimpanan extends Model
     {
         return $this->hasMany(BahanHabisPakai::class, 'area_id');
     }
+
+    public static function resolveHierarchy(int $areaId, ?int $lemariId = null, ?int $rakId = null): array
+    {
+        if ($rakId !== null) {
+            $rak = RakPenyimpanan::with('lemari')->findOrFail($rakId);
+
+            return [$rak->lemari->area_id, $rak->lemari_id, $rak->id];
+        }
+
+        if ($lemariId !== null) {
+            $lemari = LemariPenyimpanan::findOrFail($lemariId);
+
+            return [$lemari->area_id, $lemari->id, null];
+        }
+
+        self::findOrFail($areaId);
+
+        return [$areaId, null, null];
+    }
 }

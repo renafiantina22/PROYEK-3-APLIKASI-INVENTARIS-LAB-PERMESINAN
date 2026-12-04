@@ -15,4 +15,27 @@ class JenisAlat extends Model
     {
         return $this->hasMany(UnitAlat::class, 'jenis_alat_id');
     }
+
+    public static function resolveOrCreateFromInput(array $validated): int
+    {
+        $selectedId = $validated['jenis_alat_id'] ?? null;
+        if ($selectedId !== null && $selectedId !== '' && $selectedId !== '__new__') {
+            return (int) $selectedId;
+        }
+
+        $nama = trim((string) ($validated['nama_jenis_baru'] ?? ''));
+        $existing = self::whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])->first();
+        if ($existing) {
+            return $existing->id;
+        }
+
+        $jenis = self::create([
+            'nama' => $nama,
+            'kategori' => $validated['kategori'] ?? 'Alat kecil',
+            'jenis_ukur' => $validated['jenis_ukur'] ?? 'Alat ukur',
+            'spesifikasi' => ($validated['spesifikasi'] ?? '') !== '' ? $validated['spesifikasi'] : null,
+        ]);
+
+        return $jenis->id;
+    }
 }

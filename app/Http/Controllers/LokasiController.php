@@ -7,7 +7,6 @@ use App\Models\BahanHabisPakai;
 use App\Models\JenisAlat;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
-use App\Models\RiwayatAlat;
 use App\Models\UnitAlat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -189,7 +188,7 @@ class LokasiController extends Controller
 
         AreaPenyimpanan::create($validated);
 
-        return redirect()->route('lokasi.index')
+        return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Area penyimpanan berhasil ditambahkan.');
     }
 
@@ -216,14 +215,14 @@ class LokasiController extends Controller
 
         LemariPenyimpanan::create($validated);
 
-        return redirect()->route('lokasi.index', ['area_id' => $areaId])
+        return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Lemari berhasil ditambahkan ke area.');
     }
 
     public function storeRak(Request $request): RedirectResponse
     {
         $lemariId = $request->integer('lemari_id');
-        $lemari = LemariPenyimpanan::findOrFail($lemariId);
+        LemariPenyimpanan::findOrFail($lemariId);
 
         $validated = $request->validate([
             'lemari_id' => ['required', 'exists:lemari_penyimpanan,id'],
@@ -244,29 +243,25 @@ class LokasiController extends Controller
 
         RakPenyimpanan::create($validated);
 
-        return redirect()->route('lokasi.index', ['area_id' => $lemari->area_id, 'lemari_id' => $lemariId])
+        return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Rak berhasil ditambahkan ke lemari.');
     }
 
     public function storeAlat(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'kode_inventaris' => ['required', 'string', 'max:30', 'unique:unit_alat,kode_inventaris'],
-            'jenis_alat_id' => ['required', 'exists:jenis_alat,id'],
-            'merek' => ['nullable', 'string', 'max:100'],
-            'area_id' => ['required', 'exists:area_penyimpanan,id'],
-            'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
-            'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
-            'kondisi' => ['required', Rule::in(['Baik', 'Rusak'])],
-            'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
-            'catatan' => ['nullable', 'string', 'max:500'],
-        ]);
+        $isNewJenis = ! $request->filled('jenis_alat_id') || $request->input('jenis_alat_id') === '__new__';
+        $validated = $request->validate(UnitAlat::creationRules($isNewJenis));
 
-        [$areaId, $lemariId, $rakId] = $this->resolveLocationIds($validated);
+        $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
+        [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
+            (int) $validated['area_id'],
+            ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
+            ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
+        );
 
-        $unit = UnitAlat::create([
+        $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
-            'jenis_alat_id' => $validated['jenis_alat_id'],
+            'jenis_alat_id' => $jenisAlatId,
             'merek' => $validated['merek'] ?? null,
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
@@ -274,41 +269,21 @@ class LokasiController extends Controller
             'kondisi' => $validated['kondisi'],
             'status' => $validated['status'],
             'catatan' => $validated['catatan'] ?? null,
-        ]);
+        ], Auth::id());
 
-        $unit->load(['area', 'lemari', 'rak']);
-        RiwayatAlat::create([
-            'unit_alat_id' => $unit->id,
-            'user_id' => Auth::id(),
-            'tanggal_kejadian' => now()->toDateString(),
-            'jenis_kejadian' => 'Penambahan Unit',
-            'kejadian' => 'Unit ditambahkan di ' . $unit->lokasiLabel(),
-        ]);
-
-        return redirect()->route('lokasi.index', array_filter([
-            'area_id' => $areaId,
-            'lemari_id' => $lemariId,
-            'rak_id' => $rakId,
-        ]))->with('success', "Unit alat {$unit->kode_inventaris} berhasil ditambahkan.");
+        return redirect()->route('lokasi.index', $this->returnParams($request))
+            ->with('success', "Unit alat {$unit->kode_inventaris} berhasil ditambahkan.");
     }
 
     public function storeBarang(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'kode' => ['required', 'string', 'max:30', 'unique:bahan_habis_pakai,kode'],
-            'nama' => ['required', 'string', 'max:120'],
-            'merek' => ['nullable', 'string', 'max:100'],
-            'spesifikasi' => ['nullable', 'string', 'max:500'],
-            'satuan' => ['required', 'string', 'max:30'],
-            'sifat' => ['required', Rule::in(['Sekali habis', 'Pakai ulang'])],
-            'stok' => ['required', 'integer', 'min:0'],
-            'min_stok' => ['required', 'integer', 'min:0'],
-            'area_id' => ['required', 'exists:area_penyimpanan,id'],
-            'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
-            'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
-        ]);
+        $validated = $request->validate(BahanHabisPakai::validationRules());
 
-        [$areaId, $lemariId, $rakId] = $this->resolveLocationIds($validated);
+        [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
+            (int) $validated['area_id'],
+            ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
+            ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
+        );
 
         $bahan = new BahanHabisPakai([
             'kode' => $validated['kode'],
@@ -326,29 +301,17 @@ class LokasiController extends Controller
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
 
-        return redirect()->route('lokasi.index', array_filter([
-            'area_id' => $areaId,
-            'lemari_id' => $lemariId,
-            'rak_id' => $rakId,
-        ]))->with('success', "Barang {$bahan->nama} berhasil disimpan.");
+        return redirect()->route('lokasi.index', $this->returnParams($request))
+            ->with('success', "Barang {$bahan->nama} berhasil disimpan.");
     }
 
-    private function resolveLocationIds(array $validated): array
+    private function returnParams(Request $request): array
     {
-        $areaId = (int) $validated['area_id'];
-        $lemariId = ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null;
-        $rakId = ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null;
-
-        if ($rakId !== null) {
-            $rak = RakPenyimpanan::with('lemari')->findOrFail($rakId);
-            $lemariId = $rak->lemari_id;
-            $areaId = $rak->lemari->area_id;
-        } elseif ($lemariId !== null) {
-            $lemari = LemariPenyimpanan::findOrFail($lemariId);
-            $areaId = $lemari->area_id;
-        }
-
-        return [$areaId, $lemariId, $rakId];
+        return array_filter([
+            'area_id' => $request->integer('return_area_id') ?: null,
+            'lemari_id' => $request->integer('return_lemari_id') ?: null,
+            'rak_id' => $request->integer('return_rak_id') ?: null,
+        ]);
     }
 
     public function editArea(AreaPenyimpanan $area): View
