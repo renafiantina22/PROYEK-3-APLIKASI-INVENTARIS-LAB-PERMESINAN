@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\Rule;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['kode', 'nama', 'merek', 'spesifikasi', 'satuan', 'sifat', 'stok', 'min_stok', 'area_id', 'lemari_id', 'rak_id', 'status', 'gambar'])]
 class BahanHabisPakai extends Model
@@ -87,5 +88,10 @@ class BahanHabisPakai extends Model
             'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
             'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
+    }
+
+    public function laporanKerusakan(): HasMany
+    {
+        return $this->hasMany(LaporanKerusakan::class, 'bahan_habis_pakai_id');
     }
 }
