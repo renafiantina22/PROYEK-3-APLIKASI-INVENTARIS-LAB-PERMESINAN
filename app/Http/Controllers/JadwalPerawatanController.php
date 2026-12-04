@@ -47,4 +47,13 @@ class JadwalPerawatanController extends Controller
             ->route('perawatan.jadwal.index')
             ->with('success', 'Jadwal perawatan berhasil diperbarui.');
     }
+
+    public function destroy(JadwalPerawatan $jadwalPerawatan): RedirectResponse
+    {
+        $jadwalPerawatan->delete();
+
+        return redirect()
+            ->route('perawatan.jadwal.index')
+            ->with('success', 'Jadwal perawatan berhasil dihapus.');
+    }
 }
