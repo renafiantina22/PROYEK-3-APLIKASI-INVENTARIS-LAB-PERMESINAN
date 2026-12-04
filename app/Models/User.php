@@ -80,4 +80,15 @@ class User extends Authenticatable
     {
         return $this->status === 'Aktif';
     }
+
+    public function roleLabel(): string
+    {
+        return $this->peran?->nama ?? match ($this->tipe_akun) {
+            'admin' => 'Admin',
+            'plp_teknisi' => 'PLP / Teknisi',
+            'kalab' => 'Kalab',
+            'peminjam' => 'Peminjam',
+            default => 'Staf Lab',
+        };
+    }
 }
