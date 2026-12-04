@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'kode_peminjaman',
@@ -72,5 +73,15 @@ class Peminjaman extends Model
     public function rincian(): HasMany
     {
         return $this->hasMany(RincianPeminjaman::class, 'peminjaman_id');
+    }
+
+    public function serahUnit(): HasMany
+    {
+        return $this->hasMany(SerahUnit::class, 'peminjaman_id');
+    }
+
+    public function pengembalian(): HasOne
+    {
+        return $this->hasOne(Pengembalian::class, 'peminjaman_id');
     }
 }
