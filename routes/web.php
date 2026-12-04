@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\PaketPraktikumController;
+use App\Http\Controllers\PeminjamPortalController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JadwalPerawatanController;
@@ -130,4 +131,18 @@ Route::middleware(['auth', 'role:plp_teknisi'])
 
         Route::delete('/{paket}', [PaketPraktikumController::class, 'destroy'])
             ->name('destroy');
+    });
+
+Route::middleware(['auth', 'role:peminjam'])
+    ->prefix('peminjam')
+    ->name('peminjam.')
+    ->group(function () {
+        Route::get('/', [PeminjamPortalController::class, 'index'])
+            ->name('portal');
+
+        Route::post('/pengajuan', [PeminjamPortalController::class, 'store'])
+            ->name('store');
+
+        Route::get('/sukses/{peminjaman}', [PeminjamPortalController::class, 'success'])
+            ->name('success');
     });

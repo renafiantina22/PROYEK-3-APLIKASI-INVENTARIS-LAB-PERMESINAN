@@ -1,0 +1,179 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AreaPenyimpanan;
+use App\Models\BahanHabisPakai;
+use App\Models\JenisAlat;
+use App\Models\KomponenPaket;
+use App\Models\PaketPraktikum;
+use App\Models\Peminjam;
+use App\Models\Peminjaman;
+use App\Models\PeranPengguna;
+use App\Models\UnitAlat;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PeminjamPortalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function buatUser(string $tipeAkun): User
+    {
+        $peran = PeranPengguna::firstOrCreate(
+            ['kode' => $tipeAkun],
+            ['nama' => ucfirst($tipeAkun)]
+        );
+
+        $user = User::create([
+            'name' => ucfirst($tipeAkun).' Test',
+            'username' => $tipeAkun.'_'.uniqid(),
+            'tipe_akun' => $tipeAkun,
+            'peran_id' => $peran->id,
+            'password' => '123456',
+            'status' => 'Aktif',
+        ]);
+
+        if ($tipeAkun === 'peminjam') {
+            Peminjam::create([
+                'user_id' => $user->id,
+                'identitas_terminal' => 'term_'.uniqid(),
+                'keterangan_terminal' => 'Terminal Test',
+            ]);
+        }
+
+        return $user;
+    }
+
+    private function buatKatalog(): array
+    {
+        $area = AreaPenyimpanan::create(['kode' => 'AREA-PM', 'nama' => 'Area Peminjam']);
+        $jenis = JenisAlat::create([
+            'kode' => 'ALT-PM',
+            'nama' => 'Jangka Sorong Test',
+            'kategori' => 'Alat kecil',
+            'jenis_ukur' => 'Alat ukur',
+            'spesifikasi' => '0-150 mm',
+        ]);
+
+        UnitAlat::create([
+            'kode_inventaris' => 'INV-PM-01',
+            'jenis_alat_id' => $jenis->id,
+            'area_id' => $area->id,
+            'kondisi' => 'Baik',
+            'status' => 'Tersedia',
+        ]);
+        UnitAlat::create([
+            'kode_inventaris' => 'INV-PM-02',
+            'jenis_alat_id' => $jenis->id,
+            'area_id' => $area->id,
+            'kondisi' => 'Baik',
+            'status' => 'Tersedia',
+        ]);
+
+        $bahan = BahanHabisPakai::create([
+            'kode' => 'BHP-PM',
+            'nama' => 'Amplas Test',
+            'satuan' => 'Lembar',
+            'sifat' => 'Sekali habis',
+            'stok' => 5,
+            'min_stok' => 1,
+            'area_id' => $area->id,
+            'status' => 'Tersedia',
+        ]);
+
+        $paket = PaketPraktikum::create([
+            'kode' => 'PKG-PM',
+            'nama' => 'Paket Uji Peminjam',
+            'is_aktif' => true,
+        ]);
+
+        KomponenPaket::create([
+            'paket_praktikum_id' => $paket->id,
+            'tipe_item' => 'alat',
+            'jenis_alat_id' => $jenis->id,
+            'jumlah' => 1,
+        ]);
+        KomponenPaket::create([
+            'paket_praktikum_id' => $paket->id,
+            'tipe_item' => 'bahan',
+            'bahan_habis_pakai_id' => $bahan->id,
+            'jumlah' => 2,
+        ]);
+
+        return [$paket, $jenis, $bahan];
+    }
+
+    public function test_peminjam_diarahkan_ke_portal_dan_non_peminjam_ditolak(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        $plp = $this->buatUser('plp_teknisi');
+
+        $this->actingAs($peminjam)->get(route('dashboard'))->assertRedirect(route('peminjam.portal'));
+        $this->actingAs($peminjam)->get(route('peminjam.portal'))->assertOk();
+        $this->actingAs($plp)->get(route('peminjam.portal'))->assertForbidden();
+    }
+
+    public function test_peminjam_bisa_mengajukan_peminjaman_paket_dan_item_satuan(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        [$paket, $jenis, $bahan] = $this->buatKatalog();
+        $today = now()->toDateString();
+
+        $response = $this->actingAs($peminjam)->post(route('peminjam.store'), [
+            'nama_peminjam' => 'Raka Pratama',
+            'nim_nip' => '2304101001',
+            'kelas_prodi' => '2A - D3 Teknik Mesin',
+            'nama_kelompok' => 'Kelompok A',
+            'jumlah_anggota' => 4,
+            'dosen_pengampu' => 'Ir. Hendra Wijaya, M.T.',
+            'mata_kuliah' => 'Praktikum Proses Manufaktur I',
+            'jenis_peminjaman' => 'Praktikum di Laboratorium',
+            'tanggal_pinjam' => $today,
+            'waktu_mulai' => '08:00',
+            'waktu_rencana_kembali' => '12:00',
+            'sesi' => 'Sesi Pagi (07.00-12.00)',
+            'paket' => [
+                ['paket_praktikum_id' => $paket->id, 'jumlah_paket' => 1],
+            ],
+            'alat' => [
+                ['jenis_alat_id' => $jenis->id, 'jumlah' => 1],
+            ],
+            'bahan' => [
+                ['bahan_habis_pakai_id' => $bahan->id, 'jumlah' => 2],
+            ],
+        ]);
+
+        $peminjaman = Peminjaman::firstOrFail();
+        $response->assertRedirect(route('peminjam.success', $peminjaman));
+        $this->assertSame('Diajukan', $peminjaman->status);
+        $this->assertCount(1, $peminjaman->pilihanPaket);
+        $this->assertCount(4, $peminjaman->rincian);
+
+        $this->actingAs($peminjam)->get(route('peminjam.success', $peminjaman))->assertOk();
+    }
+
+    public function test_pengajuan_ditolak_jika_melebihi_stok_tersedia(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        [$paket, $jenis] = $this->buatKatalog();
+        $today = now()->toDateString();
+
+        $this->actingAs($peminjam)->post(route('peminjam.store'), [
+            'nama_peminjam' => 'Raka Pratama',
+            'nim_nip' => '2304101001',
+            'kelas_prodi' => '2A',
+            'jenis_peminjaman' => 'Praktikum di Laboratorium',
+            'tanggal_pinjam' => $today,
+            'waktu_mulai' => '08:00',
+            'waktu_rencana_kembali' => '12:00',
+            'sesi' => 'Sesi Pagi (07.00-12.00)',
+            'alat' => [
+                ['jenis_alat_id' => $jenis->id, 'jumlah' => 5],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        $this->assertDatabaseCount('peminjaman', 0);
+    }
+}
