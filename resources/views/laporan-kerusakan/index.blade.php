@@ -68,8 +68,8 @@
                     @if (auth()->user()?->hasRole('admin') && in_array($laporan->status, ['Dilaporkan', 'Diperiksa', 'Perlu Revisi'], true))
   <a href="{{ route('kerusakan.tindak-lanjut.edit', $laporan) }}" class="act-dd-item">Tindak Lanjut</a>
 @endif
-<a href="{{ route('kerusakan.show', $laporan) }}" class="act-dd-item">Lihat Detail</a>
-                    <a href="{{ route('kerusakan.show', $laporan) }}#tracking" class="act-dd-item">Tracking Alur</a>
+                    <a href="{{ route('kerusakan.index', ['status' => $statusFilter, 'detail' => $laporan->getKey()]) }}" class="act-dd-item">Lihat Detail</a>
+                    <a href="{{ route('kerusakan.index', ['status' => $statusFilter, 'tracking' => $laporan->getKey()]) }}" class="act-dd-item">Tracking Alur</a>
                   </div>
                 </div>
               </td>
@@ -85,6 +85,12 @@
 
     <div class="pagination-wrap">{{ $laporans->links() }}</div>
   </section>
+
+  @if ($modalType === 'detail' && $laporanAktif)
+    @include('laporan-kerusakan.partials.detail-modal', ['laporanKerusakan' => $laporanAktif])
+  @elseif ($modalType === 'tracking' && $laporanAktif)
+    @include('laporan-kerusakan.partials.tracking-modal', ['laporanKerusakan' => $laporanAktif])
+  @endif
 @endsection
 
 @push('scripts')

@@ -2863,6 +2863,76 @@ tbody tr:hover td {
   display: none;
 }
 
+.damage-modal-overlay {
+  z-index: 1100;
+}
+
+.damage-detail-modal {
+  max-width: 36rem;
+}
+
+.damage-tracking-modal {
+  max-width: 54rem;
+}
+
+.damage-modal-overlay .modal-close {
+  flex: 0 0 auto;
+  text-decoration: none;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.damage-detail-grid,
+.damage-tracking-grid {
+  margin: 0;
+}
+
+.damage-detail-grid dt,
+.damage-tracking-grid dt {
+  color: var(--color-muted);
+}
+
+.damage-detail-grid dd,
+.damage-tracking-grid dd {
+  margin: 0.125rem 0 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.damage-detail-wide {
+  grid-column: 1 / -1;
+}
+
+.damage-detail-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 18rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
+.damage-tracking-modal .inline-alert {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .damage-detail-grid,
+  .damage-tracking-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .damage-tracking-modal .stepper {
+    gap: 0.25rem;
+  }
+
+  .damage-tracking-modal .step-label {
+    font-size: 0.6875rem;
+  }
+}
+
 .toast-container {
   position: fixed;
   top: 1rem;

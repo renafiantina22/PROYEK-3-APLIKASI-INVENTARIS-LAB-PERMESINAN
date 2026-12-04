@@ -31,11 +31,18 @@ class LaporanKerusakanController extends Controller
             $statusFilter = 'Semua';
         }
 
-        $query = LaporanKerusakan::with([
+        $relations = [
             'unitAlat.jenisAlat',
-            'bahanHabisPakai',
+            'unitAlat.area',
+            'unitAlat.lemari',
+            'unitAlat.rak',
+            'bahanHabisPakai.area',
+            'bahanHabisPakai.lemari',
+            'bahanHabisPakai.rak',
             'plpTeknisi.user',
-        ])->latest();
+        ];
+
+        $query = LaporanKerusakan::with($relations)->latest();
 
         if ($request->user()->hasRole('plp_teknisi')) {
             $plpId = $request->user()->plpTeknisi?->getKey();
@@ -53,7 +60,21 @@ class LaporanKerusakanController extends Controller
 
         $laporans = $query->paginate(10)->withQueryString();
 
-        return view('laporan-kerusakan.index', compact('laporans', 'statusOptions', 'statusFilter'));
+        $modalType = $request->query('detail') ? 'detail' : ($request->query('tracking') ? 'tracking' : null);
+        $laporanAktif = null;
+
+        if ($modalType !== null) {
+            $laporanId = $request->query($modalType);
+            abort_unless(is_numeric($laporanId), 404);
+
+            $laporanQuery = LaporanKerusakan::with($relations)->whereKey($laporanId);
+            if ($request->user()->hasRole('plp_teknisi')) {
+                $laporanQuery->where('plp_teknisi_id', $request->user()->plpTeknisi?->getKey());
+            }
+            $laporanAktif = $laporanQuery->firstOrFail();
+        }
+
+        return view('laporan-kerusakan.index', compact('laporans', 'statusOptions', 'statusFilter', 'modalType', 'laporanAktif'));
     }
 
     public function create(Request $request): View
@@ -159,7 +180,7 @@ class LaporanKerusakanController extends Controller
             ->with('success', 'Laporan kerusakan berhasil diperbarui.');
     }
 
-    public function show(Request $request, LaporanKerusakan $laporanKerusakan): View
+    public function show(Request $request, LaporanKerusakan $laporanKerusakan): RedirectResponse
     {
         if ($request->user()->hasRole('plp_teknisi')) {
             $plpId = $request->user()->plpTeknisi?->getKey();
@@ -171,13 +192,7 @@ class LaporanKerusakanController extends Controller
                 ->firstOrFail();
         }
 
-        $laporanKerusakan->load([
-            'unitAlat.jenisAlat',
-            'bahanHabisPakai',
-            'plpTeknisi.user',
-        ]);
-
-        return view('laporan-kerusakan.show', compact('laporanKerusakan'));
+        return redirect()->route('kerusakan.index', ['detail' => $laporanKerusakan->getKey()]);
     }
 
     /**
