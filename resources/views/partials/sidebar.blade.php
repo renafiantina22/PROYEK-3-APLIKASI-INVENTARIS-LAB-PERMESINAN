@@ -132,6 +132,20 @@
               </a>
             </div>
           </div>
+          
+          <div class="nav-section">
+            <div class="nav-section-title">PERAWATAN</div>
+            <div class="nav-section-items">
+              <a
+                href="{{ $routeHref('perawatan.jadwal.index') }}"
+                class="nav-item {{ request()->routeIs('perawatan.jadwal.*') ? 'active' : '' }}"
+              >
+                <span class="nav-item-main">
+                  <span class="nav-item-text">Jadwal Perawatan</span>
+                </span>
+              </a>
+            </div>
+          </div>
         @endif
 
         @if ($user && $user->hasRole('kalab'))
