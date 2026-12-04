@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\Rule;
 
 #[Fillable(['kode', 'nama', 'merek', 'spesifikasi', 'satuan', 'sifat', 'stok', 'min_stok', 'area_id', 'lemari_id', 'rak_id', 'status'])]
 class BahanHabisPakai extends Model
@@ -56,5 +57,31 @@ class BahanHabisPakai extends Model
         ]);
 
         return implode(' › ', $parts);
+    }
+
+    public function adjustStock(string $mode, int $amount): void
+    {
+        $this->stok = $mode === 'keluar'
+            ? max(0, $this->stok - $amount)
+            : $this->stok + $amount;
+        $this->status = $this->hitungStatus();
+        $this->save();
+    }
+
+    public static function validationRules(?int $ignoreId = null): array
+    {
+        return [
+            'kode' => ['required', 'string', 'max:30', Rule::unique('bahan_habis_pakai', 'kode')->ignore($ignoreId)],
+            'nama' => ['required', 'string', 'max:120'],
+            'merek' => ['nullable', 'string', 'max:100'],
+            'spesifikasi' => ['nullable', 'string', 'max:500'],
+            'satuan' => ['required', 'string', 'max:30'],
+            'sifat' => ['required', Rule::in(['Sekali habis', 'Pakai ulang'])],
+            'stok' => ['required', 'integer', 'min:0'],
+            'min_stok' => ['required', 'integer', 'min:0'],
+            'area_id' => ['required', 'exists:area_penyimpanan,id'],
+            'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
+            'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
+        ];
     }
 }
