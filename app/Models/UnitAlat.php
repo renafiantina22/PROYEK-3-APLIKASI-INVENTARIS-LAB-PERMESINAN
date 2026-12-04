@@ -49,6 +49,11 @@ class UnitAlat extends Model
         return implode(' › ', $parts);
     }
 
+    public function jadwalPerawatan(): HasMany
+    {
+        return $this->hasMany(JadwalPerawatan::class, 'unit_alat_id');
+    }
+
     public static function createWithHistory(array $attributes, ?int $userId): self
     {
         $unit = self::create($attributes);

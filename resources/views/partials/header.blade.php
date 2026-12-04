@@ -29,12 +29,15 @@
     @yield('header_actions')
   </div>
 
+  @if (!request()->routeIs('perawatan.jadwal.*'))
   <button type="button" id="nav-search-btn" class="nav-search-trigger" aria-label="Cari menu" aria-keyshortcuts="Control+K Meta+K">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <span class="nav-search-placeholder">Cari menu…</span>
     <kbd class="nav-search-kbd">Ctrl K</kbd>
   </button>
+  @endif
 
+@if (!request()->routeIs('perawatan.jadwal.*'))
   <div class="account-menu-wrap" id="account-menu-wrap">
     <button type="button" id="account-menu-btn" class="account-menu-btn" aria-label="Menu akun" aria-expanded="false">
       <span class="avatar avatar-32 avatar-bg-green" aria-hidden="true">{{ $initials }}</span>
@@ -57,4 +60,5 @@
       </form>
     </div>
   </div>
+  @endif
 </header>

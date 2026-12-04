@@ -6,8 +6,10 @@ use App\Http\Controllers\BahanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\PaketPraktikumController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\JadwalPerawatanController;
 
 Route::get('/', function () {
     return Auth::check()
@@ -83,3 +85,49 @@ Route::middleware(['auth', 'role:admin'])->prefix('bahan')->name('bahan.')->grou
 Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('bahan')->name('bahan.')->group(function () {
     Route::get('/', [BahanController::class, 'index'])->name('index');
 });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('perawatan/jadwal')
+    ->name('perawatan.jadwal.')
+    ->group(function () {
+        Route::get('/', [JadwalPerawatanController::class, 'index'])
+            ->name('index');
+
+        Route::post('/', [JadwalPerawatanController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{jadwalPerawatan}/edit', [JadwalPerawatanController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{jadwalPerawatan}', [JadwalPerawatanController::class, 'update'])
+            ->name('update');
+
+        Route::delete('/{jadwalPerawatan}', [JadwalPerawatanController::class, 'destroy'])
+            ->name('destroy');
+
+        Route::get('/create', [JadwalPerawatanController::class, 'create'])
+            ->name('create');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('paket')
+    ->name('paket.')
+    ->group(function () {
+        Route::get('/', [PaketPraktikumController::class, 'index'])
+            ->name('index');
+
+        Route::get('/create', [PaketPraktikumController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [PaketPraktikumController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{paket}/edit', [PaketPraktikumController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{paket}', [PaketPraktikumController::class, 'update'])
+            ->name('update');
+
+        Route::delete('/{paket}', [PaketPraktikumController::class, 'destroy'])
+            ->name('destroy');
+    });
