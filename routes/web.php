@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\PaketPraktikumController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -42,4 +43,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->gr
 
     Route::post('/alat', [LokasiController::class, 'storeAlat'])->name('alat.store');
     Route::post('/barang', [LokasiController::class, 'storeBarang'])->name('barang.store');
+});
+
+Route::middleware(['auth', 'role:plp_teknisi'])->prefix('paket')->name('paket.')->group(function () {
+    Route::get('/', [PaketPraktikumController::class, 'index'])->name('index');
+    Route::get('/create', [PaketPraktikumController::class, 'create'])->name('create');
+    Route::post('/', [PaketPraktikumController::class, 'store'])->name('store');
+    Route::get('/{paket}/edit', [PaketPraktikumController::class, 'edit'])->name('edit');
+    Route::put('/{paket}', [PaketPraktikumController::class, 'update'])->name('update');
+    Route::delete('/{paket}', [PaketPraktikumController::class, 'destroy'])->name('destroy');
 });

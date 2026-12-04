@@ -22,4 +22,9 @@ class PaketPraktikum extends Model
     {
         return $this->hasMany(KomponenPaket::class, 'paket_praktikum_id');
     }
+
+    public function pilihanPaket(): HasMany
+    {
+        return $this->hasMany(PilihanPaket::class, 'paket_praktikum_id');
+    }
 }
