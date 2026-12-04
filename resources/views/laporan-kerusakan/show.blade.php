@@ -78,6 +78,19 @@
           </div>
         @endforeach
       </div>
-    </section>
+          @if ($laporanKerusakan->catatan_pemeriksaan)
+        <div class="field-group" style="margin-top:16px;">
+          <label>Catatan pemeriksaan Admin</label>
+          <div class="input input-readonly" style="min-height:72px; height:auto; white-space:pre-wrap;">{{ $laporanKerusakan->catatan_pemeriksaan }}</div>
+        </div>
+      @endif
+
+      @if ($laporanKerusakan->foto_tindak_lanjut)
+        <div class="field-group" style="margin-top:16px;">
+          <label>Foto bukti tindak lanjut</label>
+          <img src="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" alt="Bukti tindak lanjut {{ $laporanKerusakan->nama_alat_unit }}" class="item-thumb-preview" />
+        </div>
+      @endif
+</section>
   </div>
 @endsection

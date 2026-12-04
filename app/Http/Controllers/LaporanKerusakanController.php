@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLaporanKerusakanRequest;
+use App\Http\Requests\TindakLanjutKerusakanRequest;
 use App\Http\Requests\UpdateLaporanKerusakanRequest;
 use App\Models\BahanHabisPakai;
 use App\Models\LaporanKerusakan;
@@ -183,7 +184,75 @@ class LaporanKerusakanController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function prepareReportData(array $data): array
+        public function editTindakLanjut(LaporanKerusakan $laporanKerusakan): View
+    {
+        abort_unless(in_array($laporanKerusakan->status, ['Dilaporkan', 'Diperiksa', 'Perlu Revisi'], true), 403);
+
+        $laporanKerusakan->load([
+            'unitAlat.jenisAlat',
+            'bahanHabisPakai',
+            'plpTeknisi.user',
+        ]);
+
+        return view('laporan-kerusakan.tindak-lanjut', compact('laporanKerusakan'));
+    }
+
+    public function updateTindakLanjut(
+        TindakLanjutKerusakanRequest $request,
+        LaporanKerusakan $laporanKerusakan
+    ): RedirectResponse {
+        $data = $request->validated();
+        $foto = $data['foto_tindak_lanjut'] ?? null;
+        unset($data['foto_tindak_lanjut']);
+
+        $fotoLama = $laporanKerusakan->foto_tindak_lanjut;
+        $fotoBaru = $foto
+            ? LaporanKerusakan::storeUploadedImage($foto, 'laporan-kerusakan/tindak-lanjut')
+            : null;
+
+        if ($foto && ! $fotoBaru) {
+            return back()
+                ->withInput()
+                ->withErrors(['foto_tindak_lanjut' => 'Foto bukti gagal disimpan. Silakan coba unggah ulang.']);
+        }
+
+        try {
+            DB::transaction(function () use ($laporanKerusakan, $data, $fotoBaru): void {
+                $laporanTerkini = LaporanKerusakan::query()
+                    ->whereKey($laporanKerusakan->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                abort_unless(in_array($laporanTerkini->status, ['Dilaporkan', 'Diperiksa', 'Perlu Revisi'], true), 403);
+
+                $laporanTerkini->update([
+                    'tindak_lanjut' => $data['tindak_lanjut'],
+                    'catatan_pemeriksaan' => $data['catatan_pemeriksaan'],
+                    'foto_tindak_lanjut' => $fotoBaru ?? $laporanTerkini->foto_tindak_lanjut,
+                    'status' => 'Ditinjau Kalab',
+                    'status_kalab' => 'Belum Ditinjau',
+                    'waktu_kalab' => null,
+                    'catatan_revisi' => null,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($fotoBaru) {
+                LaporanKerusakan::removeStoredFile($fotoBaru);
+            }
+
+            throw $exception;
+        }
+
+        if ($fotoBaru && $fotoLama) {
+            LaporanKerusakan::removeStoredFile($fotoLama);
+        }
+
+        return redirect()
+            ->route('kerusakan.index')
+            ->with('success', 'Hasil pemeriksaan dan tindak lanjut berhasil diajukan kepada Kalab.');
+    }
+
+private function prepareReportData(array $data): array
     {
         $bagianRusak = $data['bagian_rusak'];
         $bagianLainnya = trim((string) ($data['bagian_rusak_lainnya'] ?? ''));

@@ -17,14 +17,14 @@ class StoreLaporanKerusakanRequest extends FormRequest
         return [
             'unit_alat_id' => [
                 'required_without:bahan_habis_pakai_id',
-                'prohibited_with:bahan_habis_pakai_id',
+                Rule::prohibitedIf(fn (): bool => filled($this->input('bahan_habis_pakai_id'))),
                 'nullable',
                 'integer',
                 'exists:unit_alat,id',
             ],
             'bahan_habis_pakai_id' => [
                 'required_without:unit_alat_id',
-                'prohibited_with:unit_alat_id',
+                Rule::prohibitedIf(fn (): bool => filled($this->input('unit_alat_id'))),
                 'nullable',
                 'integer',
                 'exists:bahan_habis_pakai,id',

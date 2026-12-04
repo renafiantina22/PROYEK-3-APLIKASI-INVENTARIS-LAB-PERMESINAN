@@ -116,6 +116,19 @@ Route::middleware(['auth', 'role:admin,plp_teknisi'])
             ->name('show');
     });
 
+
+    
+    Route::middleware(['auth', 'role:admin'])
+    ->prefix('kerusakan')
+    ->name('kerusakan.')
+    ->group(function () {
+        Route::get('/{laporanKerusakan}/tindak-lanjut', [LaporanKerusakanController::class, 'editTindakLanjut'])
+            ->name('tindak-lanjut.edit');
+
+        Route::put('/{laporanKerusakan}/tindak-lanjut', [LaporanKerusakanController::class, 'updateTindakLanjut'])
+            ->name('tindak-lanjut.update');
+    });
+
 Route::middleware(['auth', 'role:plp_teknisi'])
     ->prefix('perawatan/jadwal')
     ->name('perawatan.jadwal.')
