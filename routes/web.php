@@ -62,4 +62,7 @@ Route::middleware(['auth', 'role:plp_teknisi'])
             ->name('update');
         Route::delete('/{jadwalPerawatan}', [JadwalPerawatanController::class, 'destroy'])
             ->name('destroy'); 
+
+        Route::get('/create', [JadwalPerawatanController::class, 'create'])
+            ->name('create');
     });

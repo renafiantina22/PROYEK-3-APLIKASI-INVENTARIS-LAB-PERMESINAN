@@ -3770,3 +3770,77 @@ header.pm-top {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Jadwal perawatan */
+.care-card {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+}
+
+.care-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.875rem;
+}
+
+.care-filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.875rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.care-filter:hover,
+.care-filter.is-active {
+  border-color: var(--color-status-lime-text);
+  background: var(--color-status-lime-background);
+  color: var(--color-text);
+}
+
+.care-equipment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 1fr);
+  align-items: end;
+  gap: 1rem;
+}
+
+.care-equipment-summary {
+  display: flex;
+  min-height: 3.5rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-status-lime-text);
+  border-radius: var(--radius-md);
+  background: var(--color-status-lime-background);
+  color: var(--color-text);
+}
+
+.care-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.care-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.field-error {
+  color: var(--color-status-rose-text);
+  font-size: var(--text-meta);
+}
+
+@media (max-width: 767px) {
+  .care-equipment-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
