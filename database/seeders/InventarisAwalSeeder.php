@@ -102,6 +102,12 @@ class InventarisAwalSeeder extends Seeder
         ];
 
         foreach ($unitConfigs as $cfg) {
+            $gambarDummy = match ($jenisMap[$cfg['jenis']]->jenis_ukur) {
+                'Alat besar' => 'images/dummy/mesin-besar.svg',
+                'Alat ukur' => 'images/dummy/alat-ukur.svg',
+                default => 'images/dummy/perkakas-tangan.svg',
+            };
+
             foreach ($cfg['codes'] as $kodeInv) {
                 $isRusak = $kodeInv === 'INV0021';
                 UnitAlat::updateOrCreate(
@@ -115,6 +121,7 @@ class InventarisAwalSeeder extends Seeder
                         'kondisi' => $isRusak ? 'Rusak' : 'Baik',
                         'status' => $isRusak ? 'Tidak tersedia' : 'Tersedia',
                         'catatan' => $isRusak ? 'Ratchet macet saat pengembalian' : null,
+                        'gambar' => $gambarDummy,
                     ]
                 );
             }
@@ -137,6 +144,9 @@ class InventarisAwalSeeder extends Seeder
             $status = $b['stok'] <= 0
                 ? 'Habis'
                 : ($b['stok'] <= $b['min_stok'] ? 'Stok menipis' : 'Tersedia');
+            $gambarDummy = str_starts_with($b['kode'], 'BHN-')
+                ? 'images/dummy/bahan-logam.svg'
+                : 'images/dummy/bahan-konsumsi.svg';
 
             BahanHabisPakai::updateOrCreate(
                 ['kode' => $b['kode']],
@@ -152,6 +162,7 @@ class InventarisAwalSeeder extends Seeder
                     'lemari_id' => $b['lemari'] ? $lemaris[$b['lemari']]->id : null,
                     'rak_id' => $b['rak'] ? $raks[$b['rak']]->id : null,
                     'status' => $status,
+                    'gambar' => $gambarDummy,
                 ]
             );
         }

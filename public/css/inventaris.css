@@ -3844,3 +3844,30 @@ header.pm-top {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.item-media-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.item-thumb-sm {
+  width: 2.5rem;
+  height: 2rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+}
+
+.item-thumb-preview {
+  width: 100%;
+  max-width: 16rem;
+  height: 10rem;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  display: block;
+}

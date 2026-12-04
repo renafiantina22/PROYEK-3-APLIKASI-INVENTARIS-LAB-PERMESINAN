@@ -20,7 +20,7 @@
         <p class="inventory-empty">Belum ada Area penyimpanan di database. Tambahkan Area di menu <a href="{{ route('lokasi.index', ['tambah' => 'area']) }}">Lokasi Penyimpanan</a> terlebih dahulu.</p>
       </section>
     @else
-      <form method="POST" action="{{ route('alat.store') }}" class="stack-16">
+      <form method="POST" action="{{ route('alat.store') }}" enctype="multipart/form-data" class="stack-16">
         @csrf
 
         <section class="card stack-16">
@@ -78,7 +78,7 @@
             </div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="field-group">
               <label for="alat-status">Status <span class="req-star">*</span></label>
               <select id="alat-status" name="status" class="select" required>
@@ -90,6 +90,10 @@
             <div class="field-group">
               <label for="alat-catatan">Catatan</label>
               <input id="alat-catatan" name="catatan" class="input" value="{{ old('catatan') }}" placeholder="Opsional" />
+            </div>
+            <div class="field-group">
+              <label for="alat-gambar">Foto / Gambar Alat</label>
+              <input id="alat-gambar" type="file" name="gambar" class="input" accept="image/*" />
             </div>
           </div>
           <p class="footer-note">Satu nomor inventaris mewakili satu unit fisik.</p>

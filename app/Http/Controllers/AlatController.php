@@ -87,6 +87,8 @@ class AlatController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
+
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
             'jenis_alat_id' => $jenisAlatId,
@@ -97,6 +99,7 @@ class AlatController extends Controller
             'kondisi' => $validated['kondisi'],
             'status' => $validated['status'],
             'catatan' => $validated['catatan'] ?? null,
+            'gambar' => $gambarPath,
         ], Auth::id());
 
         if ($request->input('action') === 'more') {
@@ -137,6 +140,7 @@ class AlatController extends Controller
             'kondisi' => ['required', Rule::in(['Baik', 'Rusak'])],
             'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
             'catatan' => ['nullable', 'string', 'max:500'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         $unitAlat->load(['area', 'lemari', 'rak']);
@@ -150,6 +154,8 @@ class AlatController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat', $unitAlat->gambar);
+
         $unitAlat->update([
             'jenis_alat_id' => (int) $validated['jenis_alat_id'],
             'merek' => $validated['merek'] ?? null,
@@ -159,6 +165,7 @@ class AlatController extends Controller
             'kondisi' => $validated['kondisi'],
             'status' => $validated['status'],
             'catatan' => $validated['catatan'] ?? null,
+            'gambar' => $gambarPath,
         ]);
 
         $unitAlat->load(['area', 'lemari', 'rak']);
@@ -212,6 +219,7 @@ class AlatController extends Controller
         }
 
         $kode = $unitAlat->kode_inventaris;
+        UnitAlat::removeStoredFile($unitAlat->gambar);
         $unitAlat->delete();
 
         return redirect()->route('alat.index')

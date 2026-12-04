@@ -82,6 +82,8 @@ class BahanController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang');
+
         $bahan = new BahanHabisPakai([
             'kode' => $validated['kode'],
             'nama' => $validated['nama'],
@@ -94,6 +96,7 @@ class BahanController extends Controller
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
+            'gambar' => $gambarPath,
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
@@ -130,6 +133,8 @@ class BahanController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang', $bahan->gambar);
+
         $bahan->fill([
             'kode' => $validated['kode'],
             'nama' => $validated['nama'],
@@ -142,6 +147,7 @@ class BahanController extends Controller
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
+            'gambar' => $gambarPath,
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
@@ -172,6 +178,7 @@ class BahanController extends Controller
     public function destroy(BahanHabisPakai $bahan): RedirectResponse
     {
         $nama = $bahan->nama;
+        BahanHabisPakai::removeStoredFile($bahan->gambar);
         $bahan->delete();
 
         return redirect()->route('bahan.index')

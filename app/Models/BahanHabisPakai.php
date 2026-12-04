@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\Rule;
 
-#[Fillable(['kode', 'nama', 'merek', 'spesifikasi', 'satuan', 'sifat', 'stok', 'min_stok', 'area_id', 'lemari_id', 'rak_id', 'status'])]
+#[Fillable(['kode', 'nama', 'merek', 'spesifikasi', 'satuan', 'sifat', 'stok', 'min_stok', 'area_id', 'lemari_id', 'rak_id', 'status', 'gambar'])]
 class BahanHabisPakai extends Model
 {
+    use HasGambar;
+
     protected $table = 'bahan_habis_pakai';
 
     protected function casts(): array
@@ -82,6 +85,7 @@ class BahanHabisPakai extends Model
             'area_id' => ['required', 'exists:area_penyimpanan,id'],
             'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
             'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 }

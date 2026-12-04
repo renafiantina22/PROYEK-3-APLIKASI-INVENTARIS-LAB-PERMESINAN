@@ -19,7 +19,7 @@
     <div class="split-62-38">
       <section class="card">
         <h2 class="card-title">Ubah Data &amp; Lokasi Barang</h2>
-        <form method="POST" action="{{ route('bahan.update', $bahan) }}" class="stack-16">
+        <form method="POST" action="{{ route('bahan.update', $bahan) }}" enctype="multipart/form-data" class="stack-16">
           @csrf
           @method('PUT')
 
@@ -60,10 +60,22 @@
             </div>
           </div>
 
-          <div class="field-group">
-            <label for="edit-brg-spek">Spesifikasi</label>
-            <input id="edit-brg-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi', $bahan->spesifikasi) }}" />
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="edit-brg-spek">Spesifikasi</label>
+              <input id="edit-brg-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi', $bahan->spesifikasi) }}" />
+            </div>
+            <div class="field-group">
+              <label for="edit-brg-gambar">Foto / Gambar Barang</label>
+              <input id="edit-brg-gambar" type="file" name="gambar" class="input" accept="image/*" />
+            </div>
           </div>
+
+          @if ($bahan->gambarUrl())
+            <div>
+              <img src="{{ $bahan->gambarUrl() }}" alt="{{ $bahan->nama }}" class="item-thumb-preview" />
+            </div>
+          @endif
 
           <div class="grid-3">
             <div class="field-group">

@@ -259,6 +259,8 @@ class LokasiController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
+
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
             'jenis_alat_id' => $jenisAlatId,
@@ -269,6 +271,7 @@ class LokasiController extends Controller
             'kondisi' => $validated['kondisi'],
             'status' => $validated['status'],
             'catatan' => $validated['catatan'] ?? null,
+            'gambar' => $gambarPath,
         ], Auth::id());
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
@@ -285,6 +288,8 @@ class LokasiController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
+        $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang');
+
         $bahan = new BahanHabisPakai([
             'kode' => $validated['kode'],
             'nama' => $validated['nama'],
@@ -297,6 +302,7 @@ class LokasiController extends Controller
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
+            'gambar' => $gambarPath,
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();

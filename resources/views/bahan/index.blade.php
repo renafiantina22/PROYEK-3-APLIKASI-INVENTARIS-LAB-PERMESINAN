@@ -105,10 +105,17 @@
               <tr>
                 <td><span class="inv-tag">{{ $item->kode }}</span></td>
                 <td>
-                  <strong>{{ $item->nama }}</strong>
-                  @if ($item->merek)
-                    <div class="explorer-subtext">{{ $item->merek }}</div>
-                  @endif
+                  <div class="item-media-row">
+                    @if ($item->gambarUrl())
+                      <img src="{{ $item->gambarUrl() }}" alt="{{ $item->nama }}" class="item-thumb-sm" />
+                    @endif
+                    <div>
+                      <strong>{{ $item->nama }}</strong>
+                      @if ($item->merek)
+                        <div class="explorer-subtext">{{ $item->merek }}</div>
+                      @endif
+                    </div>
+                  </div>
                 </td>
                 <td>{{ $item->spesifikasi ?: '-' }}</td>
                 <td>

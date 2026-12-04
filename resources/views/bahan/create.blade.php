@@ -20,7 +20,7 @@
         <p class="inventory-empty">Belum ada Area penyimpanan di database. Tambahkan Area di menu <a href="{{ route('lokasi.index', ['tambah' => 'area']) }}">Lokasi Penyimpanan</a> terlebih dahulu.</p>
       </section>
     @else
-      <form method="POST" action="{{ route('bahan.store') }}" class="stack-16">
+      <form method="POST" action="{{ route('bahan.store') }}" enctype="multipart/form-data" class="stack-16">
         @csrf
 
         <section class="card stack-16">
@@ -61,6 +61,10 @@
               <label for="brg-spek">Spesifikasi</label>
               <input id="brg-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ukuran atau keterangan bahan" />
             </div>
+          </div>
+          <div class="field-group" style="max-width:24rem;">
+            <label for="brg-gambar">Foto / Gambar Barang</label>
+            <input id="brg-gambar" type="file" name="gambar" class="input" accept="image/*" />
           </div>
           <p class="footer-note">Status ketersediaan dihitung otomatis berdasarkan perbandingan stok dan batas minimum.</p>
         </section>

@@ -181,7 +181,7 @@
         @if ($allAreas->isEmpty())
           <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
         @else
-          <form method="POST" action="{{ route('lokasi.alat.store') }}" class="stack-16">
+          <form method="POST" action="{{ route('lokasi.alat.store') }}" enctype="multipart/form-data" class="stack-16">
             @csrf
             <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
             <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
@@ -258,7 +258,7 @@
                 </select>
               </div>
             </div>
-            <div class="grid-3">
+            <div class="grid-4">
               <div class="field-group">
                 <label for="alat-kondisi">Kondisi <span class="req-star">*</span></label>
                 <select id="alat-kondisi" name="kondisi" class="select" required>
@@ -278,6 +278,10 @@
                 <label for="alat-catatan">Catatan</label>
                 <input id="alat-catatan" name="catatan" class="input" value="{{ old('catatan') }}" placeholder="Opsional" />
               </div>
+              <div class="field-group">
+                <label for="alat-gambar">Foto / Gambar</label>
+                <input id="alat-gambar" type="file" name="gambar" class="input" accept="image/*" />
+              </div>
             </div>
             <div>
               <button type="submit" class="btn btn-primary btn-sm">Simpan Unit Alat</button>
@@ -294,7 +298,7 @@
         @if ($allAreas->isEmpty())
           <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
         @else
-          <form method="POST" action="{{ route('lokasi.barang.store') }}" class="stack-16">
+          <form method="POST" action="{{ route('lokasi.barang.store') }}" enctype="multipart/form-data" class="stack-16">
             @csrf
             <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
             <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
@@ -362,9 +366,15 @@
                 </select>
               </div>
             </div>
-            <div class="field-group">
-              <label for="brg-spek">Spesifikasi</label>
-              <input id="brg-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ukuran atau keterangan bahan" />
+            <div class="grid-2">
+              <div class="field-group">
+                <label for="brg-spek">Spesifikasi</label>
+                <input id="brg-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ukuran atau keterangan bahan" />
+              </div>
+              <div class="field-group">
+                <label for="brg-gambar">Foto / Gambar</label>
+                <input id="brg-gambar" type="file" name="gambar" class="input" accept="image/*" />
+              </div>
             </div>
             <div>
               <button type="submit" class="btn btn-primary btn-sm">Simpan Barang</button>
@@ -521,7 +531,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @if ($unit->gambarUrl())
+                        <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $unit->jenisAlat?->nama }}</strong>
                         <div class="explorer-subtext">{{ $unit->kode_inventaris }}{{ $unit->merek ? ' · ' . $unit->merek : '' }}</div>
@@ -544,7 +558,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @if ($bahan->gambarUrl())
+                        <img src="{{ $bahan->gambarUrl() }}" alt="{{ $bahan->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $bahan->nama }}</strong>
                         <div class="explorer-subtext">{{ $bahan->kode }}{{ $bahan->merek ? ' · ' . $bahan->merek : '' }}</div>
@@ -597,7 +615,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @if ($unit->gambarUrl())
+                        <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $unit->jenisAlat?->nama }}</strong>
                         <div class="explorer-subtext">{{ $unit->kode_inventaris }}{{ $unit->merek ? ' · ' . $unit->merek : '' }}</div>
@@ -620,7 +642,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @if ($bahan->gambarUrl())
+                        <img src="{{ $bahan->gambarUrl() }}" alt="{{ $bahan->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $bahan->nama }}</strong>
                         <div class="explorer-subtext">{{ $bahan->kode }}{{ $bahan->merek ? ' · ' . $bahan->merek : '' }}</div>
@@ -649,7 +675,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @if ($unit->gambarUrl())
+                        <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $unit->jenisAlat?->nama }}</strong>
                         <div class="explorer-subtext">{{ $unit->kode_inventaris }}{{ $unit->merek ? ' · ' . $unit->merek : '' }}</div>
@@ -672,7 +702,11 @@
                 <tr>
                   <td>
                     <div class="explorer-item-cell">
-                      <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @if ($bahan->gambarUrl())
+                        <img src="{{ $bahan->gambarUrl() }}" alt="{{ $bahan->nama }}" class="item-thumb-sm" />
+                      @else
+                        <svg class="explorer-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                      @endif
                       <div>
                         <strong>{{ $bahan->nama }}</strong>
                         <div class="explorer-subtext">{{ $bahan->kode }}{{ $bahan->merek ? ' · ' . $bahan->merek : '' }}</div>

@@ -20,6 +20,11 @@
       <section class="card">
         <h2 class="card-title">Informasi</h2>
         <div class="stack-16" style="gap:10px;">
+          @if ($unit->gambarUrl())
+            <div>
+              <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama ?? $unit->kode_inventaris }}" class="item-thumb-preview" />
+            </div>
+          @endif
           <div class="field-group"><label>No. inventaris</label><input class="input input-readonly" readonly value="{{ $unit->kode_inventaris }}" /></div>
           <div class="field-group"><label>Jenis alat</label><input class="input input-readonly" readonly value="{{ $unit->jenisAlat?->nama }}" /></div>
           <div class="field-group"><label>Kategori</label><input class="input input-readonly" readonly value="{{ $unit->jenisAlat?->kategori }}" /></div>
@@ -40,7 +45,7 @@
             <div class="field-group"><label>Catatan</label><input class="input input-readonly" readonly value="{{ $unit->catatan ?: '-' }}" /></div>
           </div>
         @else
-          <form method="POST" action="{{ route('alat.update', $unit) }}" class="stack-16" style="gap:10px;">
+          <form method="POST" action="{{ route('alat.update', $unit) }}" enctype="multipart/form-data" class="stack-16" style="gap:10px;">
             @csrf
             @method('PUT')
             <div class="field-group">
@@ -101,6 +106,10 @@
             <div class="field-group">
               <label for="det-catatan">Catatan</label>
               <input id="det-catatan" name="catatan" class="input" value="{{ old('catatan', $unit->catatan) }}" />
+            </div>
+            <div class="field-group">
+              <label for="det-gambar">Ganti Foto / Gambar</label>
+              <input id="det-gambar" type="file" name="gambar" class="input" accept="image/*" />
             </div>
             <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; margin-top:4px;">
               <button type="submit" class="btn btn-primary btn-sm">Simpan Perubahan</button>

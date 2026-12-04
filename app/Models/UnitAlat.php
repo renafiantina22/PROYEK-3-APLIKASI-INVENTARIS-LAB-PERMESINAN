@@ -2,15 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\Rule;
 
-#[Fillable(['kode_inventaris', 'merek', 'jenis_alat_id', 'area_id', 'lemari_id', 'rak_id', 'kondisi', 'status', 'catatan'])]
+#[Fillable(['kode_inventaris', 'merek', 'jenis_alat_id', 'area_id', 'lemari_id', 'rak_id', 'kondisi', 'status', 'catatan', 'gambar'])]
 class UnitAlat extends Model
 {
+    use HasGambar;
+
     protected $table = 'unit_alat';
 
     public function jenisAlat(): BelongsTo
@@ -85,6 +88,7 @@ class UnitAlat extends Model
             'kondisi' => ['required', Rule::in(['Baik', 'Rusak'])],
             'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
             'catatan' => ['nullable', 'string', 'max:500'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
         if ($isNewJenis) {
