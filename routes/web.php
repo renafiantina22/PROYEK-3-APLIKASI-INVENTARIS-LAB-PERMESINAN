@@ -9,6 +9,7 @@ use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
+use App\Http\Controllers\PersetujuanPeminjamanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JadwalPerawatanController;
@@ -143,6 +144,26 @@ Route::middleware(['auth', 'role:plp_teknisi'])
 
         Route::delete('/{paket}', [PaketPraktikumController::class, 'destroy'])
             ->name('destroy');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('persetujuan')
+    ->name('persetujuan.')
+    ->group(function () {
+        Route::get('/', [PersetujuanPeminjamanController::class, 'index'])
+            ->name('index');
+
+        Route::post('/{peminjaman}/setujui', [PersetujuanPeminjamanController::class, 'approve'])
+            ->name('approve');
+
+        Route::post('/{peminjaman}/tolak', [PersetujuanPeminjamanController::class, 'reject'])
+            ->name('reject');
+
+        Route::put('/{peminjaman}/rincian/{rincian}', [PersetujuanPeminjamanController::class, 'updateItem'])
+            ->name('rincian.update');
+
+        Route::delete('/{peminjaman}/rincian/{rincian}', [PersetujuanPeminjamanController::class, 'destroyItem'])
+            ->name('rincian.destroy');
     });
 
 Route::middleware(['auth', 'role:peminjam'])
