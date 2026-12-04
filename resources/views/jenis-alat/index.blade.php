@@ -7,13 +7,64 @@
   @if (\Illuminate\Support\Facades\Route::has('alat.index'))
     <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">Daftar Unit Alat</a>
   @endif
-  @if (\Illuminate\Support\Facades\Route::has('jenis-alat.store'))
-    <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null, 'tambah' => 1])) }}" class="btn btn-primary btn-sm">+ Tambah Jenis Alat</a>
-  @endif
+  <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null, 'tambah' => 1])) }}" class="btn btn-primary btn-sm">+ Tambah Jenis Alat</a>
 @endsection
 
 @section('content')
   <div class="stack-16">
+    @if ($errors->any())
+      <div class="inline-alert inline-alert-danger" role="alert">
+        <strong>Periksa input:</strong> <span>{{ $errors->first() }}</span>
+      </div>
+    @endif
+
+    @if ($showForm || $errors->any())
+      <section class="card">
+        <div class="inventory-card-head">
+          <h2 class="card-title">Tambah Jenis Alat</h2>
+          <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null])) }}" class="btn btn-outline btn-sm">Batal</a>
+        </div>
+        <form method="POST" action="{{ route('jenis-alat.store') }}" class="stack-16">
+          @csrf
+          <div class="grid-3">
+            <div class="field-group">
+              <label for="ja-kode">Kode Jenis</label>
+              <input id="ja-kode" name="kode" class="input" value="{{ old('kode') }}" placeholder="JA-001 (opsional)" />
+            </div>
+            <div class="field-group">
+              <label for="ja-nama">Nama Jenis Alat <span class="req-star">*</span></label>
+              <input id="ja-nama" name="nama" class="input" value="{{ old('nama') }}" placeholder="Jangka Sorong Digital 150mm" required />
+            </div>
+            <div class="field-group">
+              <label for="ja-kategori">Kategori <span class="req-star">*</span></label>
+              <select id="ja-kategori" name="kategori" class="select" required>
+                @foreach ($kategoriOptions as $opt)
+                  <option value="{{ $opt }}" {{ old('kategori', 'Alat kecil') === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                @endforeach
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="ja-ukur">Kelompok Alat <span class="req-star">*</span></label>
+              <select id="ja-ukur" name="jenis_ukur" class="select" required>
+                @foreach ($jenisUkurOptions as $opt)
+                  <option value="{{ $opt }}" {{ old('jenis_ukur', 'Alat ukur') === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                @endforeach
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="ja-spek">Spesifikasi</label>
+              <input id="ja-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ketelitian 0.01 mm, bahan stainless steel" />
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Jenis Alat</button>
+          </div>
+        </form>
+      </section>
+    @endif
+
     <section class="card">
       <div class="inventory-card-head">
         <div>
@@ -57,6 +108,7 @@
               <th>Kelompok</th>
               <th>Spesifikasi</th>
               <th>Jumlah Unit</th>
+              <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -70,14 +122,24 @@
                 <td>{{ $item->jenis_ukur }}</td>
                 <td>{{ $item->spesifikasi ?: '-' }}</td>
                 <td><strong>{{ $item->unit_alat_count }}</strong> unit</td>
+                <td>
+                  <div class="table-actions">
+                    <a href="{{ route('jenis-alat.edit', $item) }}" class="btn btn-outline btn-sm">Edit</a>
+                    <form method="POST" action="{{ route('jenis-alat.destroy', $item) }}" onsubmit="return confirm('Hapus jenis alat ini?');">
+                      @csrf
+                      @method('DELETE')
+                      <button type="submit" class="btn btn-danger-outline btn-sm">Hapus</button>
+                    </form>
+                  </div>
+                </td>
               </tr>
             @empty
               <tr>
-                <td colspan="6" class="inventory-empty-cell">
+                <td colspan="7" class="inventory-empty-cell">
                   @if ($query !== '' || $kategori !== 'Semua')
                     Tidak ada jenis alat yang cocok dengan filter.
                   @else
-                    Belum ada data master jenis alat.
+                    Belum ada master jenis alat. Klik <strong>+ Tambah Jenis Alat</strong> untuk menambahkan.
                   @endif
                 </td>
               </tr>
