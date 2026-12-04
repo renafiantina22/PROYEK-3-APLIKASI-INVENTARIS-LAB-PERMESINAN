@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -42,4 +43,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->gr
 
     Route::post('/alat', [LokasiController::class, 'storeAlat'])->name('alat.store');
     Route::post('/barang', [LokasiController::class, 'storeBarang'])->name('barang.store');
+});
+
+Route::middleware(['auth', 'role:admin'])->prefix('jenis-alat')->name('jenis-alat.')->group(function () {
+    Route::get('/', [JenisAlatController::class, 'index'])->name('index');
 });
