@@ -57,6 +57,11 @@ class UnitAlat extends Model
         return $this->hasMany(JadwalPerawatan::class, 'unit_alat_id');
     }
 
+    public function catatanPerawatan(): HasMany
+    {
+        return $this->hasMany(CatatanPerawatan::class, 'unit_alat_id')->latest('tanggal_jam');
+    }
+
     public static function createWithHistory(array $attributes, ?int $userId): self
     {
         $unit = self::create($attributes);
