@@ -63,6 +63,9 @@
         </div>
         <form method="POST" action="{{ route('lokasi.area.store') }}" class="stack-16">
           @csrf
+          <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
+          <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
+          <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
           <div class="grid-3">
             <div class="field-group">
               <label for="area-kode">Kode Area <span class="req-star">*</span></label>
@@ -93,6 +96,9 @@
         @else
           <form method="POST" action="{{ route('lokasi.lemari.store') }}" class="stack-16">
             @csrf
+            <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
+            <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
+            <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
             <div class="grid-2">
               <div class="field-group">
                 <label for="lemari-area">Area <span class="req-star">*</span></label>
@@ -132,6 +138,9 @@
         @else
           <form method="POST" action="{{ route('lokasi.rak.store') }}" class="stack-16">
             @csrf
+            <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
+            <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
+            <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
             <div class="grid-2">
               <div class="field-group">
                 <label for="rak-lemari">Lemari <span class="req-star">*</span></label>
@@ -169,17 +178,14 @@
           <h2 class="card-title">Tambah Unit Alat ke Lokasi</h2>
           <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-outline btn-sm">Batal</a>
         </div>
-        @if ($allAreas->isEmpty() || $jenisAlats->isEmpty())
-          <p class="inventory-empty">
-            @if ($allAreas->isEmpty())
-              Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.
-            @else
-              Belum ada data Master Jenis Alat di database. Tambahkan Jenis Alat terlebih dahulu sebelum menambah unit alat.
-            @endif
-          </p>
+        @if ($allAreas->isEmpty())
+          <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
         @else
           <form method="POST" action="{{ route('lokasi.alat.store') }}" class="stack-16">
             @csrf
+            <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
+            <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
+            <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
             <div class="grid-3">
               <div class="field-group">
                 <label for="alat-inv">Kode Inventaris <span class="req-star">*</span></label>
@@ -191,11 +197,37 @@
                   @foreach ($jenisAlats as $ja)
                     <option value="{{ $ja->id }}" {{ (string) old('jenis_alat_id') === (string) $ja->id ? 'selected' : '' }}>{{ $ja->nama }} ({{ $ja->kategori }})</option>
                   @endforeach
+                  <option value="__new__" {{ $jenisAlats->isEmpty() || old('jenis_alat_id') === '__new__' ? 'selected' : '' }}>+ Buat jenis alat baru</option>
                 </select>
               </div>
               <div class="field-group">
                 <label for="alat-merek">Merek</label>
                 <input id="alat-merek" name="merek" class="input" value="{{ old('merek') }}" placeholder="Mitutoyo / Krisbow" />
+              </div>
+            </div>
+            <div id="new-jenis-fields" class="grid-4 {{ $jenisAlats->isNotEmpty() && old('jenis_alat_id') !== '__new__' ? 'hidden' : '' }}">
+              <div class="field-group">
+                <label for="new-jenis-nama">Nama Jenis Alat Baru <span class="req-star">*</span></label>
+                <input id="new-jenis-nama" name="nama_jenis_baru" class="input" value="{{ old('nama_jenis_baru') }}" placeholder="Contoh: Jangka sorong digital" />
+              </div>
+              <div class="field-group">
+                <label for="new-jenis-kat">Kategori <span class="req-star">*</span></label>
+                <select id="new-jenis-kat" name="kategori" class="select">
+                  <option value="Alat kecil" {{ old('kategori', 'Alat kecil') === 'Alat kecil' ? 'selected' : '' }}>Alat kecil</option>
+                  <option value="Alat besar" {{ old('kategori') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="new-jenis-ukur">Kelompok Alat <span class="req-star">*</span></label>
+                <select id="new-jenis-ukur" name="jenis_ukur" class="select">
+                  <option value="Alat ukur" {{ old('jenis_ukur', 'Alat ukur') === 'Alat ukur' ? 'selected' : '' }}>Alat ukur</option>
+                  <option value="Alat tangan" {{ old('jenis_ukur') === 'Alat tangan' ? 'selected' : '' }}>Alat tangan</option>
+                  <option value="Alat besar" {{ old('jenis_ukur') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="new-jenis-spek">Spesifikasi</label>
+                <input id="new-jenis-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Opsional" />
               </div>
             </div>
             <div class="grid-3">
@@ -264,6 +296,9 @@
         @else
           <form method="POST" action="{{ route('lokasi.barang.store') }}" class="stack-16">
             @csrf
+            <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
+            <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
+            <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
             <div class="grid-3">
               <div class="field-group">
                 <label for="brg-kode">Kode Barang <span class="req-star">*</span></label>
@@ -417,6 +452,7 @@
                 <th>Alat / Barang</th>
                 <th>Kategori &amp; Spesifikasi</th>
                 <th>Status / Stok</th>
+                <th>Aksi</th>
               @endif
             </tr>
           </thead>
@@ -494,7 +530,13 @@
                   </td>
                   <td>{{ $unit->jenisAlat?->kategori }} · Langsung di area</td>
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
-                  <td><span class="meta-note">Unit alat</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('alat.show'))
+                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                    @else
+                      <span class="meta-note">Unit alat</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
@@ -511,7 +553,13 @@
                   </td>
                   <td>Barang ({{ $bahan->sifat }}) · Langsung di area</td>
                   <td><strong>{{ $bahan->stok }} {{ $bahan->satuan }}</strong> <span class="badge {{ $bahan->status === 'Tersedia' ? 'badge-ok' : ($bahan->status === 'Stok menipis' ? 'badge-warn' : 'badge-danger') }}">{{ $bahan->status }}</span></td>
-                  <td><span class="meta-note">Bahan</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('bahan.edit'))
+                      <a href="{{ route('bahan.edit', $bahan) }}" class="btn btn-outline btn-sm">Kelola</a>
+                    @else
+                      <span class="meta-note">Bahan</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
@@ -558,7 +606,13 @@
                   </td>
                   <td>{{ $unit->jenisAlat?->kategori }} · Tanpa sekat rak</td>
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
-                  <td><span class="meta-note">Unit alat</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('alat.show'))
+                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                    @else
+                      <span class="meta-note">Unit alat</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
@@ -575,7 +629,13 @@
                   </td>
                   <td>Barang ({{ $bahan->sifat }}) · Tanpa sekat rak</td>
                   <td><strong>{{ $bahan->stok }} {{ $bahan->satuan }}</strong> <span class="badge {{ $bahan->status === 'Tersedia' ? 'badge-ok' : ($bahan->status === 'Stok menipis' ? 'badge-warn' : 'badge-danger') }}">{{ $bahan->status }}</span></td>
-                  <td><span class="meta-note">Bahan</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('bahan.edit'))
+                      <a href="{{ route('bahan.edit', $bahan) }}" class="btn btn-outline btn-sm">Kelola</a>
+                    @else
+                      <span class="meta-note">Bahan</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
@@ -598,6 +658,13 @@
                   </td>
                   <td>{{ $unit->jenisAlat?->kategori }}{{ $unit->jenisAlat?->spesifikasi ? ' · ' . $unit->jenisAlat->spesifikasi : '' }}</td>
                   <td><span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('alat.show'))
+                      <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                    @else
+                      <span class="meta-note">Unit alat</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
@@ -614,12 +681,19 @@
                   </td>
                   <td>Barang ({{ $bahan->sifat }}){{ $bahan->spesifikasi ? ' · ' . $bahan->spesifikasi : '' }}</td>
                   <td><strong>{{ $bahan->stok }} {{ $bahan->satuan }}</strong> <span class="badge {{ $bahan->status === 'Tersedia' ? 'badge-ok' : ($bahan->status === 'Stok menipis' ? 'badge-warn' : 'badge-danger') }}">{{ $bahan->status }}</span></td>
+                  <td>
+                    @if (\Illuminate\Support\Facades\Route::has('bahan.edit'))
+                      <a href="{{ route('bahan.edit', $bahan) }}" class="btn btn-outline btn-sm">Kelola</a>
+                    @else
+                      <span class="meta-note">Bahan</span>
+                    @endif
+                  </td>
                 </tr>
               @endforeach
 
               @if ($directTools->isEmpty() && $directBahan->isEmpty())
                 <tr>
-                  <td colspan="3" class="inventory-empty-cell">Belum ada alat atau barang di rak ini.</td>
+                  <td colspan="4" class="inventory-empty-cell">Belum ada alat atau barang di rak ini.</td>
                 </tr>
               @endif
             @endif
@@ -631,43 +705,5 @@
 @endsection
 
 @push('scripts')
-  <script>
-    (function () {
-      const areaSel = document.getElementById('loc-area');
-      const lemariSel = document.getElementById('loc-lemari');
-      const rakSel = document.getElementById('loc-rak');
-      if (!areaSel || !lemariSel || !rakSel) return;
-
-      const filterLemari = () => {
-        const aId = areaSel.value;
-        Array.from(lemariSel.options).forEach((opt) => {
-          if (!opt.value) return;
-          const match = opt.getAttribute('data-area') === aId;
-          opt.hidden = !match;
-          opt.disabled = !match;
-        });
-        if (lemariSel.selectedOptions[0]?.disabled) {
-          lemariSel.value = '';
-        }
-        filterRak();
-      };
-
-      const filterRak = () => {
-        const lId = lemariSel.value;
-        Array.from(rakSel.options).forEach((opt) => {
-          if (!opt.value) return;
-          const match = lId !== '' && opt.getAttribute('data-lemari') === lId;
-          opt.hidden = !match;
-          opt.disabled = !match;
-        });
-        if (rakSel.selectedOptions[0]?.disabled) {
-          rakSel.value = '';
-        }
-      };
-
-      areaSel.addEventListener('change', filterLemari);
-      lemariSel.addEventListener('change', filterRak);
-      filterLemari();
-    })();
-  </script>
+  @include('partials.lokasi-cascade-script')
 @endpush
