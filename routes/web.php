@@ -4,6 +4,7 @@ use App\Http\Controllers\AlatController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\CatatanPerawatanController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\PaketPraktikumController;
@@ -108,6 +109,17 @@ Route::middleware(['auth', 'role:plp_teknisi'])
 
         Route::get('/create', [JadwalPerawatanController::class, 'create'])
             ->name('create');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('perawatan/catatan')
+    ->name('perawatan.catatan.')
+    ->group(function () {
+        Route::get('/create', [CatatanPerawatanController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [CatatanPerawatanController::class, 'store'])
+            ->name('store');
     });
 
 Route::middleware(['auth', 'role:plp_teknisi'])
