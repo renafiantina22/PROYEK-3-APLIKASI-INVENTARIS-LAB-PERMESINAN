@@ -45,6 +45,10 @@ class LaporanInventarisController extends Controller
             'laporanOptions' => self::LAPORAN_OPTIONS,
             'kategoriPeriodeOptions' => self::KATEGORI_PERIODE_OPTIONS,
             'periodeOptionsByKategori' => $this->periodeOptionsByKategori(),
+            'jumlahUnitAlat' => UnitAlat::count(),
+            'jumlahJenisAlat' => UnitAlat::distinct('jenis_alat_id')->count('jenis_alat_id'),
+            'jumlahJenisBahan' => BahanHabisPakai::count(),
+            'jumlahStokBahan' => (int) BahanHabisPakai::sum('stok'),
         ]);
     }
 
@@ -86,6 +90,16 @@ class LaporanInventarisController extends Controller
         ]);
 
         return view('laporan-inventaris.show', compact('laporanInventaris'));
+    }
+
+    public function tracking(LaporanInventaris $laporanInventaris): View
+    {
+        $laporanInventaris->load([
+            'admin.user',
+            'rincianLaporan.bahanHabisPakai',
+        ]);
+
+        return view('laporan-inventaris.tracking', compact('laporanInventaris'));
     }
 
     /**

@@ -246,6 +246,9 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('/', [LaporanInventarisController::class, 'store'])
             ->name('store');
 
+        Route::get('/{laporanInventaris}/tracking', [LaporanInventarisController::class, 'tracking'])
+            ->name('tracking');
+
         Route::get('/{laporanInventaris}', [LaporanInventarisController::class, 'show'])
             ->name('show');
     });
