@@ -40,7 +40,7 @@
           @forelse ($laporans as $laporan)
             @php
               $statusClass = match ($laporan->status) {
-                  'Dilaporkan', 'Perlu Revisi' => 'badge-danger',
+                  'Dilaporkan', 'Perlu Revisi', 'Ditolak Kalab' => 'badge-danger',
                   'Ditinjau Kalab' => 'badge-warn',
                   'Disetujui Kalab' => 'badge-info',
                   'Diperbaiki', 'Selesai' => 'badge-ok',

@@ -2138,6 +2138,60 @@ tbody tr:hover td {
   overflow: hidden;
 }
 
+.kalab-review-list {
+  gap: 1rem;
+}
+
+.kalab-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.kalab-review-row:hover {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-md);
+}
+
+.kalab-review-copy {
+  min-width: 0;
+}
+
+.kalab-review-copy strong {
+  display: block;
+}
+
+.kalab-review-meta {
+  margin-top: 0.125rem;
+}
+
+.kalab-review-actions {
+  flex-shrink: 0;
+}
+
+.kalab-review-link {
+  color: var(--color-text);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .kalab-review-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .kalab-review-actions {
+    flex-wrap: wrap;
+  }
+}
+
 .approval-header {
   width: 100%;
   display: flex;

@@ -38,6 +38,7 @@
               $badgeClass = match ($laporan->status_laporan) {
                   'Disetujui Kalab' => 'badge-ok',
                   'Perlu Revisi' => 'badge-danger',
+                  'Ditolak Kalab' => 'badge-danger',
                   'Ditinjau Kalab' => 'badge-warn',
                   default => 'badge-neutral',
               };

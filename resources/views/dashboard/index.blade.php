@@ -83,60 +83,32 @@
     } elseif ($isKalab) {
         $statCards = [
             [
+                'label' => 'Laporan Menunggu Tinjauan',
+                'value' => $laporanInventarisKalabCount,
+                'hint' => 'Dokumen inventaris resmi',
+                'accent' => 'stat-accent-blue',
+                'href' => route('kalab.persetujuan.index'),
+            ],
+            [
+                'label' => 'Kerusakan Menunggu Tinjauan',
+                'value' => $laporanKerusakanKalabCount,
+                'hint' => 'Usulan perbaikan / penghapusan',
+                'accent' => 'stat-accent-violet',
+                'href' => route('kalab.kerusakan.index'),
+            ],
+            [
                 'label' => 'Total Unit Alat',
                 'value' => $unitStats['total'],
-                'hint' => $unitStats['jenisAlat'] . ' jenis alat terdaftar',
-                'accent' => 'stat-accent-blue',
+                'hint' => 'Tercatat di laboratorium',
+                'accent' => 'stat-accent-green',
                 'href' => route('alat.index'),
             ],
             [
-                'label' => 'Unit Alat Tersedia',
-                'value' => $unitStats['tersedia'],
-                'hint' => 'Siap dipakai praktikum',
-                'accent' => 'stat-accent-green',
-                'href' => route('alat.index', ['status' => 'Tersedia']),
-            ],
-            [
-                'label' => 'Unit Sedang Dipinjam',
-                'value' => $unitStats['dipinjam'],
-                'hint' => $peminjamanStats['aktif'] . ' peminjaman berjalan',
-                'accent' => 'stat-accent-violet',
-                'href' => route('alat.index', ['status' => 'Dipinjam']),
-            ],
-            [
-                'label' => 'Unit Kondisi Rusak',
-                'value' => $unitStats['rusak'],
-                'hint' => $unitStats['tidakTersedia'] . ' unit tidak tersedia',
-                'accent' => 'stat-accent-coral',
-                'href' => route('alat.index', ['status' => 'Tidak tersedia']),
-            ],
-            [
-                'label' => 'Laporan Kerusakan Aktif',
-                'value' => $kerusakanStats['aktif'],
-                'hint' => 'Dari total ' . $kerusakanStats['total'] . ' laporan',
+                'label' => 'Alat Rusak / Perbaikan',
+                'value' => $alatBermasalahKalabCount,
+                'hint' => 'Lihat riwayat keputusan',
                 'accent' => 'stat-accent-orange',
-                'href' => null,
-            ],
-            [
-                'label' => 'Perawatan Mendesak',
-                'value' => $perawatanStats['jatuhTempo'],
-                'hint' => $perawatanStats['terjadwal'] . ' jadwal rutin terjadwal',
-                'accent' => 'stat-accent-blue',
-                'href' => null,
-            ],
-            [
-                'label' => 'Total Barang Habis Pakai',
-                'value' => $bahanStats['total'],
-                'hint' => $bahanStats['tersedia'] . ' barang stok tersedia',
-                'accent' => 'stat-accent-green',
-                'href' => route('bahan.index'),
-            ],
-            [
-                'label' => 'Stok Menipis & Habis',
-                'value' => $stokPerluPengadaan,
-                'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
-                'accent' => 'stat-accent-orange',
-                'href' => route('bahan.index', ['status' => 'Stok menipis']),
+                'href' => route('kalab.riwayat.index'),
             ],
         ];
     } else {
@@ -205,7 +177,7 @@
     <div class="mumtaz-greeting-row">
       <div>
         <h2 class="mumtaz-greeting-title">Halo, {{ explode(',', $user->name)[0] }}!</h2>
-        <p class="mumtaz-greeting-sub">Ringkasan inventaris dan operasional Lab Permesinan untuk peran {{ $roleLabel }}.</p>
+        <p class="mumtaz-greeting-sub">{{ $isKalab ? 'Ringkasan laporan inventaris resmi dan tindak lanjut kerusakan laboratorium.' : 'Ringkasan inventaris dan operasional Lab Permesinan untuk peran ' . $roleLabel . '.' }}</p>
       </div>
       <div class="dash-quick-bar">
         <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
@@ -223,8 +195,7 @@
             <a href="{{ route('kerusakan.create') }}" class="btn btn-outline btn-sm">Lapor Kerusakan</a>
           @endif
         @elseif ($isKalab)
-          <a href="{{ route('alat.index') }}" class="btn btn-primary btn-sm">Lihat Daftar Alat</a>
-          <a href="{{ route('bahan.index') }}" class="btn btn-outline btn-sm">Lihat Daftar Barang</a>
+          <span class="mumtaz-lab-pill">Lab Permesinan</span>
         @endif
       </div>
     </div>
@@ -542,6 +513,56 @@
           </table>
         </div>
       </section>
+    @elseif ($isKalab)
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Laporan Menunggu Tinjauan Kalab ({{ $laporanInventarisKalabCount }})</h2>
+          <a href="{{ route('kalab.persetujuan.index') }}" class="btn btn-outline btn-sm">Halaman tinjauan</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead><tr><th>No. Dokumen</th><th>Isi</th><th>Periode</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              @forelse ($laporanInventarisKalab as $laporan)
+                <tr>
+                  <td>{{ $laporan->nomor_dokumen }}</td>
+                  <td><strong>{{ $laporan->isi_laporan }}</strong></td>
+                  <td>{{ $laporan->periode }}</td>
+                  <td><span class="badge badge-warn">Ditinjau Kalab</span></td>
+                  <td><a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}" class="btn btn-primary btn-sm">Tinjau</a></td>
+                </tr>
+              @empty
+                <tr><td colspan="5" class="inventory-empty-cell">Tidak ada laporan yang menunggu tinjauan Kalab.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Kerusakan Menunggu Tinjauan Kalab ({{ $laporanKerusakanKalabCount }})</h2>
+          <a href="{{ route('kalab.kerusakan.index') }}" class="btn btn-outline btn-sm">Halaman kerusakan</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead><tr><th>Alat</th><th>Bagian Rusak</th><th>Usulan</th><th>Aksi</th></tr></thead>
+            <tbody>
+              @forelse ($laporanKerusakanKalab as $laporan)
+                <tr>
+                  <td><strong>{{ $laporan->nama_alat_unit }}</strong></td>
+                  <td>{{ $laporan->bagian_rusak ?: '—' }}</td>
+                  <td>{{ $laporan->tindak_lanjut ?: '—' }}</td>
+                  <td><a href="{{ route('kalab.kerusakan.show', $laporan->getKey()) }}" class="btn btn-primary btn-sm">Tinjau</a></td>
+                </tr>
+              @empty
+                <tr><td colspan="4" class="inventory-empty-cell">Tidak ada pengajuan kerusakan yang menunggu tinjauan Kalab.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p class="meta-note">Kalab menjadi pihak terakhir yang meninjau dan menyetujui laporan inventaris serta usulan kerusakan dan perbaikan.</p>
     @endif
   </div>
 @endsection

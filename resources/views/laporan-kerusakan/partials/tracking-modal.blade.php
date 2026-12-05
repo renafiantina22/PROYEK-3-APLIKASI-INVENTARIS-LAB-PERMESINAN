@@ -1,7 +1,8 @@
 @php
   $kodeLaporan = 'DMG-' . str_pad((string) $laporanKerusakan->getKey(), 2, '0', STR_PAD_LEFT);
   $tahapAktif = match ($laporanKerusakan->status) {
-      'Ditinjau Kalab', 'Diperiksa', 'Perlu Revisi' => 2,
+      'Ditinjau Kalab', 'Diperiksa' => 2,
+      'Perlu Revisi', 'Ditolak Kalab' => 3,
       'Disetujui Kalab' => 3,
       'Diperbaiki', 'Dihapuskan', 'Selesai' => 4,
       default => 1,
@@ -12,10 +13,13 @@
       'Perlu Revisi' => 'badge-warn',
       default => 'badge-neutral',
   };
+  $pengembalianSumber = $laporanKerusakan->rincianPengembalian?->pengembalian;
+  $peminjamanSumber = $pengembalianSumber?->peminjaman;
   $pesanTahap = match ($laporanKerusakan->status) {
       'Ditinjau Kalab' => 'Hasil pemeriksaan Admin sudah dikirim dan menunggu keputusan Kalab.',
       'Disetujui Kalab' => 'Kalab telah menyetujui tindak lanjut. Admin dapat menyelesaikan prosesnya.',
       'Perlu Revisi' => 'Laporan memerlukan revisi sebelum dapat diproses lebih lanjut.',
+      'Ditolak Kalab' => 'Kalab menolak laporan ini. Proses persetujuan tidak dilanjutkan.',
       'Dihapuskan' => 'Proses selesai dengan penghapusan unit dari inventaris.',
       'Diperbaiki', 'Selesai' => 'Tindak lanjut perbaikan telah selesai.',
       default => 'Laporan telah dikirim dan menunggu pemeriksaan Admin.',
@@ -42,7 +46,7 @@
         </div>
       </div>
 
-      <p class="inline-alert {{ $laporanKerusakan->status === 'Perlu Revisi' ? 'inline-alert-danger' : ($tahapAktif === 4 ? 'inline-alert-ok' : 'inline-alert-info') }}">
+      <p class="inline-alert {{ in_array($laporanKerusakan->status, ['Perlu Revisi', 'Ditolak Kalab'], true) ? 'inline-alert-danger' : ($tahapAktif === 4 ? 'inline-alert-ok' : 'inline-alert-info') }}">
         <strong>{{ $laporanKerusakan->status }}:</strong> {{ $pesanTahap }}
       </p>
 
@@ -53,6 +57,11 @@
         <div><dt>Tinjauan Kalab</dt><dd><span class="badge {{ $statusKalabClass }}">{{ $laporanKerusakan->status_kalab ?: 'Belum Ditinjau' }}</span></dd></div>
         <div><dt>Tanggal Dilaporkan</dt><dd>{{ $laporanKerusakan->created_at?->format('d/m/Y H:i') ?? '—' }}</dd></div>
         <div><dt>Tanggal Tinjauan Kalab</dt><dd>{{ $laporanKerusakan->waktu_kalab ? \Illuminate\Support\Carbon::parse($laporanKerusakan->waktu_kalab)->format('d/m/Y H:i') : 'Belum ditinjau' }}</dd></div>
+        @if ($peminjamanSumber)
+          <div><dt>No. Peminjaman Sumber</dt><dd>{{ $peminjamanSumber->kode_peminjaman }}</dd></div>
+          <div><dt>Peminjam</dt><dd>{{ $peminjamanSumber->nama_peminjam }}</dd></div>
+          <div><dt>Kondisi Pengembalian</dt><dd>{{ $laporanKerusakan->rincianPengembalian->kondisi_kembali }}</dd></div>
+        @endif
         <div class="damage-detail-wide"><dt>Catatan Laporan</dt><dd>{{ $laporanKerusakan->deskripsi_kerusakan ?: '—' }}</dd></div>
         @if ($laporanKerusakan->catatan_pemeriksaan)
           <div class="damage-detail-wide"><dt>Catatan Pemeriksaan Admin</dt><dd>{{ $laporanKerusakan->catatan_pemeriksaan }}</dd></div>

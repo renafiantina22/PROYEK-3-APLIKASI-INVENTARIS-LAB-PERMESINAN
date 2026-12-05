@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'pengembalian_id',
@@ -42,5 +43,10 @@ class RincianPengembalian extends Model
     public function rincianPeminjaman(): BelongsTo
     {
         return $this->belongsTo(RincianPeminjaman::class, 'rincian_peminjaman_id');
+    }
+
+    public function laporanKerusakan(): HasOne
+    {
+        return $this->hasOne(LaporanKerusakan::class, 'rincian_pengembalian_id');
     }
 }

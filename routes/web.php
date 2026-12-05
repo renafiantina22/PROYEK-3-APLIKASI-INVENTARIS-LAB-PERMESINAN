@@ -14,6 +14,7 @@ use App\Http\Controllers\PeminjamPortalController;
 use App\Http\Controllers\PengembalianController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PersetujuanPeminjamanController;
+use App\Http\Controllers\PersetujuanLaporanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JadwalPerawatanController;
@@ -274,4 +275,36 @@ Route::middleware(['auth', 'role:admin'])
 
         Route::get('/{laporanInventaris}', [LaporanInventarisController::class, 'show'])
             ->name('show');
+    });
+
+Route::middleware(['auth', 'role:kalab'])
+    ->prefix('kalab')
+    ->group(function () {
+        Route::get('/tinjau-laporan', [PersetujuanLaporanController::class, 'index'])
+            ->name('kalab.persetujuan.index');
+        Route::get('/tinjau-laporan/{id}', [PersetujuanLaporanController::class, 'showInventaris'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.show');
+        Route::post('/tinjau-laporan/{id}/items/{rincianId}/review', [PersetujuanLaporanController::class, 'reviewItem'])
+            ->whereNumber('id')
+            ->whereNumber('rincianId')
+            ->name('kalab.persetujuan.item-review');
+        Route::post('/tinjau-laporan/{id}/items/approve-all', [PersetujuanLaporanController::class, 'approveAllItems'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.approve-all');
+        Route::post('/tinjau-laporan/{id}/decide', [PersetujuanLaporanController::class, 'decideInventaris'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.decide');
+
+        Route::get('/tinjau-kerusakan', [PersetujuanLaporanController::class, 'damageQueue'])
+            ->name('kalab.kerusakan.index');
+        Route::get('/tinjau-kerusakan/{id}', [PersetujuanLaporanController::class, 'showKerusakan'])
+            ->whereNumber('id')
+            ->name('kalab.kerusakan.show');
+        Route::post('/tinjau-kerusakan/{id}/decide', [PersetujuanLaporanController::class, 'decideKerusakan'])
+            ->whereNumber('id')
+            ->name('kalab.kerusakan.decide');
+
+        Route::get('/riwayat-persetujuan', [PersetujuanLaporanController::class, 'history'])
+            ->name('kalab.riwayat.index');
     });
