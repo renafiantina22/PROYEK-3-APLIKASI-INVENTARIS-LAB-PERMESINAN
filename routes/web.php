@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CatatanPerawatanController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\LaporanInventarisController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
@@ -254,3 +255,23 @@ Route::middleware(['auth', 'role:admin'])->prefix('pengguna')->name('pengguna.')
     Route::patch('/{pengguna}/status', [PenggunaController::class, 'toggleStatus'])->name('toggle-status');
     Route::delete('/{pengguna}', [PenggunaController::class, 'destroy'])->name('destroy');
 });
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('laporan-inventaris')
+    ->name('laporan-inventaris.')
+    ->group(function () {
+        Route::get('/', [LaporanInventarisController::class, 'index'])
+            ->name('index');
+
+        Route::get('/create', [LaporanInventarisController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [LaporanInventarisController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{laporanInventaris}/tracking', [LaporanInventarisController::class, 'tracking'])
+            ->name('tracking');
+
+        Route::get('/{laporanInventaris}', [LaporanInventarisController::class, 'show'])
+            ->name('show');
+    });
