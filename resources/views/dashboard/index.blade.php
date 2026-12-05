@@ -33,7 +33,9 @@
                 'value' => $peminjamanStats['aktif'],
                 'hint' => $peminjamanStats['terlambat'] . ' peminjaman terlambat',
                 'accent' => 'stat-accent-violet',
-                'href' => \Illuminate\Support\Facades\Route::has('pengembalian.index') ? route('pengembalian.index') : null,
+                'href' => \Illuminate\Support\Facades\Route::has('peminjaman.aktif')
+                    ? route('peminjaman.aktif')
+                    : (\Illuminate\Support\Facades\Route::has('pengembalian.index') ? route('pengembalian.index') : null),
             ],
             [
                 'label' => 'Perawatan Mendesak',
@@ -208,8 +210,14 @@
       <div class="dash-quick-bar">
         <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
         @if ($isPlp)
+          @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
+            <a href="{{ route('persetujuan.index') }}" class="btn btn-primary btn-sm">Persetujuan Peminjaman</a>
+          @endif
+          @if (\Illuminate\Support\Facades\Route::has('pengembalian.index'))
+            <a href="{{ route('pengembalian.index') }}" class="btn btn-outline btn-sm">Pengembalian</a>
+          @endif
           @if (\Illuminate\Support\Facades\Route::has('perawatan.jadwal.index'))
-            <a href="{{ route('perawatan.jadwal.index') }}" class="btn btn-primary btn-sm">Jadwal Perawatan</a>
+            <a href="{{ route('perawatan.jadwal.index') }}" class="btn btn-outline btn-sm">Jadwal Perawatan</a>
           @endif
           @if (\Illuminate\Support\Facades\Route::has('kerusakan.create'))
             <a href="{{ route('kerusakan.create') }}" class="btn btn-outline btn-sm">Lapor Kerusakan</a>
@@ -440,6 +448,94 @@
               @empty
                 <tr>
                   <td colspan="5" class="inventory-empty-cell">Belum ada riwayat aktivitas alat.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+    @elseif ($isPlp)
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Antrean Pengajuan Menunggu Persetujuan</h2>
+          @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
+            <a href="{{ route('persetujuan.index') }}" class="btn btn-outline btn-sm">Buka Persetujuan</a>
+          @endif
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode &amp; Peminjam</th>
+                <th>Jenis</th>
+                <th>Jadwal</th>
+                <th>Item</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($pengajuanMenunggu as $loan)
+                <tr>
+                  <td>
+                    <div><strong>{{ $loan->nama_peminjam }}</strong></div>
+                    <div class="meta-note">{{ $loan->kode_peminjaman }} · {{ $loan->nim_nip }}</div>
+                  </td>
+                  <td>{{ $loan->jenis_peminjaman }}</td>
+                  <td style="white-space:nowrap;">{{ $loan->tanggal_pinjam->format('d/m/Y') }} {{ substr($loan->waktu_mulai, 0, 5) }}</td>
+                  <td>{{ $loan->rincian_count }} item</td>
+                  <td>
+                    <a href="{{ route('persetujuan.index', ['open' => $loan->id]) }}" class="btn btn-primary btn-sm">Tinjau</a>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="5" class="inventory-empty-cell">Tidak ada pengajuan peminjaman yang menunggu persetujuan.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Peminjaman Berjalan &amp; Terlambat</h2>
+          @if (\Illuminate\Support\Facades\Route::has('peminjaman.aktif'))
+            <a href="{{ route('peminjaman.aktif') }}" class="btn btn-outline btn-sm">Lihat Semua</a>
+          @endif
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode &amp; Peminjam</th>
+                <th>Jenis</th>
+                <th>Batas Kembali</th>
+                <th>Unit</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse ($peminjamanAktifDekat as $loan)
+                <tr class="{{ $loan->status === 'Terlambat' ? 'row-late' : '' }}">
+                  <td>
+                    <div><strong>{{ $loan->nama_peminjam }}</strong></div>
+                    <div class="meta-note">{{ $loan->kode_peminjaman }} · {{ $loan->nim_nip }}</div>
+                  </td>
+                  <td>{{ $loan->jenis_peminjaman }}</td>
+                  <td style="white-space:nowrap;">{{ $loan->tanggal_rencana_kembali->format('d/m/Y') }} {{ substr($loan->waktu_rencana_kembali, 0, 5) }}</td>
+                  <td>{{ $loan->serah_unit_count }} unit</td>
+                  <td>
+                    <span class="badge {{ $loan->status === 'Terlambat' ? 'badge-danger' : 'badge-info' }}">{{ $loan->status }}</span>
+                  </td>
+                  <td>
+                    <a href="{{ route('pengembalian.index', ['open' => $loan->id]) }}" class="btn btn-outline btn-sm">Proses Kembali</a>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="6" class="inventory-empty-cell">Tidak ada peminjaman aktif saat ini.</td>
                 </tr>
               @endforelse
             </tbody>

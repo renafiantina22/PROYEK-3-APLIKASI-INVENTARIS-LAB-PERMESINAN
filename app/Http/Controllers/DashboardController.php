@@ -9,6 +9,7 @@ use App\Models\LaporanKerusakan;
 use App\Models\Peminjaman;
 use App\Models\RiwayatAlat;
 use App\Models\UnitAlat;
+use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -16,6 +17,8 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly PeminjamanService $peminjamanService) {}
+
     public function index(Request $request): View|RedirectResponse
     {
         $user = $request->user()->load(['peran', 'peminjam', 'plpTeknisi']);
@@ -23,6 +26,8 @@ class DashboardController extends Controller
         if ($user->hasRole('peminjam')) {
             return redirect()->route('peminjam.portal');
         }
+
+        $this->peminjamanService->syncStatusTerlambat();
 
         $plpId = $user->hasRole('plp_teknisi') ? $user->plpTeknisi?->getKey() : null;
 
@@ -84,7 +89,28 @@ class DashboardController extends Controller
             'jadwalPerawatanDekat' => $this->upcomingSchedules(),
             'kerusakanTerbaru' => $this->recentDamages($plpId),
             'riwayatTerbaru' => $this->recentHistories(),
+            'pengajuanMenunggu' => $this->pendingLoans(),
+            'peminjamanAktifDekat' => $this->activeLoansDueSoon(),
         ];
+    }
+
+    private function pendingLoans(): Collection
+    {
+        return Peminjaman::where('status', 'Diajukan')
+            ->withCount('rincian')
+            ->oldest('created_at')
+            ->limit(5)
+            ->get();
+    }
+
+    private function activeLoansDueSoon(): Collection
+    {
+        return Peminjaman::whereIn('status', ['Aktif', 'Terlambat'])
+            ->withCount('serahUnit')
+            ->orderBy('tanggal_rencana_kembali')
+            ->orderBy('waktu_rencana_kembali')
+            ->limit(5)
+            ->get();
     }
 
     private function lowStockItems(): Collection

@@ -1,0 +1,323 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BahanHabisPakai;
+use App\Models\LaporanKerusakan;
+use App\Models\Peminjaman;
+use App\Models\Pengembalian;
+use App\Models\RincianPengembalian;
+use App\Models\SerahUnit;
+use App\Models\UnitAlat;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class PeminjamanService
+{
+    public function syncStatusTerlambat(): int
+    {
+        $now = now();
+        $today = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
+
+        return Peminjaman::where('status', 'Aktif')
+            ->where(function ($q) use ($today, $currentTime) {
+                $q->whereDate('tanggal_rencana_kembali', '<', $today)
+                    ->orWhere(function ($sameDay) use ($today, $currentTime) {
+                        $sameDay->whereDate('tanggal_rencana_kembali', '=', $today)
+                            ->where('waktu_rencana_kembali', '<', $currentTime);
+                    });
+            })
+            ->update(['status' => 'Terlambat']);
+    }
+
+    public function approveAndHandover(Peminjaman $peminjaman, User $petugas, array $pemeriksaanAwal): int
+    {
+        $plpId = $petugas->loadMissing('plpTeknisi')->plpTeknisi?->id;
+        $kondisiAwal = $pemeriksaanAwal['kondisi_awal'] ?? 'Baik';
+        $lengkapAwal = (bool) ($pemeriksaanAwal['lengkap_awal'] ?? true);
+        $bersihAwal = (bool) ($pemeriksaanAwal['bersih_awal'] ?? true);
+        $catatanAwal = filled($pemeriksaanAwal['catatan_awal'] ?? null)
+            ? trim((string) $pemeriksaanAwal['catatan_awal'])
+            : null;
+
+        return DB::transaction(function () use (
+            $peminjaman,
+            $petugas,
+            $plpId,
+            $kondisiAwal,
+            $lengkapAwal,
+            $bersihAwal,
+            $catatanAwal
+        ) {
+            $lockedLoan = Peminjaman::whereKey($peminjaman->id)
+                ->lockForUpdate()
+                ->with(['rincian.jenisAlat', 'rincian.bahanHabisPakai'])
+                ->firstOrFail();
+
+            if ($lockedLoan->status !== 'Diajukan') {
+                throw ValidationException::withMessages([
+                    'status' => "Pengajuan {$lockedLoan->kode_peminjaman} sudah tidak berstatus Diajukan.",
+                ]);
+            }
+
+            if ($lockedLoan->rincian->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'rincian' => 'Tidak ada item alat atau bahan pada pengajuan ini.',
+                ]);
+            }
+
+            $allocatedCount = 0;
+            $waktuSerah = now();
+
+            foreach ($lockedLoan->rincian as $rincian) {
+                if ($rincian->tipe_item === 'alat' && $rincian->jenis_alat_id) {
+                    $units = UnitAlat::where('jenis_alat_id', $rincian->jenis_alat_id)
+                        ->where('status', 'Tersedia')
+                        ->where('kondisi', 'Baik')
+                        ->orderBy('kode_inventaris')
+                        ->limit($rincian->jumlah)
+                        ->lockForUpdate()
+                        ->get();
+
+                    if ($units->count() < $rincian->jumlah) {
+                        $namaAlat = $rincian->jenisAlat?->nama ?? 'Alat';
+                        throw ValidationException::withMessages([
+                            'stok' => "Stok unit {$namaAlat} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$units->count()} unit).",
+                        ]);
+                    }
+
+                    foreach ($units as $unit) {
+                        $unit->update(['status' => 'Dipinjam']);
+
+                        SerahUnit::create([
+                            'peminjaman_id' => $lockedLoan->id,
+                            'rincian_peminjaman_id' => $rincian->id,
+                            'unit_alat_id' => $unit->id,
+                            'diserahkan_oleh' => $plpId,
+                            'waktu_serah' => $waktuSerah,
+                            'kondisi_awal' => $kondisiAwal,
+                            'lengkap_awal' => $lengkapAwal,
+                            'bersih_awal' => $bersihAwal,
+                            'catatan_awal' => $catatanAwal,
+                        ]);
+
+                        $unit->recordHistory(
+                            $petugas->id,
+                            'Peminjaman',
+                            "Dipinjam {$lockedLoan->nama_peminjam} ({$lockedLoan->kode_peminjaman})"
+                        );
+
+                        $allocatedCount++;
+                    }
+                } elseif ($rincian->tipe_item === 'bahan' && $rincian->bahan_habis_pakai_id) {
+                    $bahan = BahanHabisPakai::whereKey($rincian->bahan_habis_pakai_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $bahan || $bahan->stok < $rincian->jumlah) {
+                        $namaBahan = $bahan?->nama ?? 'Bahan';
+                        $stokAda = $bahan?->stok ?? 0;
+                        throw ValidationException::withMessages([
+                            'stok' => "Stok bahan {$namaBahan} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$stokAda}).",
+                        ]);
+                    }
+
+                    $bahan->adjustStock('keluar', $rincian->jumlah);
+                }
+            }
+
+            $lockedLoan->update([
+                'status' => 'Aktif',
+                'alasan_tolak' => null,
+                'diverifikasi_oleh' => $plpId,
+                'diverifikasi_pada' => $waktuSerah,
+            ]);
+
+            return $allocatedCount;
+        });
+    }
+
+    public function completeReturn(Peminjaman $peminjaman, User $petugas, array $validated): array
+    {
+        $plpId = $petugas->loadMissing('plpTeknisi')->plpTeknisi?->id;
+
+        return DB::transaction(function () use ($peminjaman, $validated, $petugas, $plpId) {
+            $lockedLoan = Peminjaman::whereKey($peminjaman->id)
+                ->lockForUpdate()
+                ->with([
+                    'serahUnit.unitAlat.jenisAlat',
+                    'rincian.bahanHabisPakai',
+                ])
+                ->firstOrFail();
+
+            $pengembalian = Pengembalian::create([
+                'peminjaman_id' => $lockedLoan->id,
+                'diterima_oleh' => $plpId,
+                'waktu_kembali' => now(),
+                'hasil' => 'Lengkap, baik',
+                'catatan' => filled($validated['catatan'] ?? null) ? trim((string) $validated['catatan']) : null,
+            ]);
+
+            $hasDamage = false;
+            $hasLoss = false;
+            $damageCount = 0;
+
+            $unitInputs = $validated['unit'] ?? [];
+            foreach ($lockedLoan->serahUnit as $serah) {
+                $input = $unitInputs[$serah->id] ?? [];
+                $kondisi = $input['kondisi_kembali'] ?? 'Baik';
+                $lengkap = $kondisi === 'Hilang' ? false : (bool) ($input['lengkap'] ?? true);
+                $bersih = $kondisi === 'Hilang' ? false : (bool) ($input['bersih'] ?? true);
+                $itemCatatan = filled($input['catatan'] ?? null) ? trim((string) $input['catatan']) : null;
+
+                RincianPengembalian::create([
+                    'pengembalian_id' => $pengembalian->id,
+                    'serah_unit_id' => $serah->id,
+                    'rincian_peminjaman_id' => $serah->rincian_peminjaman_id,
+                    'jumlah_kembali' => $kondisi === 'Hilang' ? 0 : 1,
+                    'kondisi_kembali' => $kondisi,
+                    'lengkap' => $lengkap,
+                    'bersih' => $bersih,
+                    'catatan' => $itemCatatan,
+                ]);
+
+                $unit = UnitAlat::whereKey($serah->unit_alat_id)->lockForUpdate()->with('jenisAlat')->first();
+                if (! $unit) {
+                    continue;
+                }
+
+                if ($kondisi === 'Baik') {
+                    $unit->update([
+                        'kondisi' => 'Baik',
+                        'status' => 'Tersedia',
+                    ]);
+                    $unit->recordHistory(
+                        $petugas->id,
+                        'Pengembalian',
+                        "Dikembalikan {$lockedLoan->nama_peminjam} ({$lockedLoan->kode_peminjaman}), kondisi baik"
+                    );
+                } elseif ($kondisi === 'Rusak') {
+                    $hasDamage = true;
+                    $unit->update([
+                        'kondisi' => 'Rusak',
+                        'status' => 'Tidak tersedia',
+                    ]);
+                    $deskripsi = $itemCatatan
+                        ?: "Ditemukan rusak saat pengembalian {$lockedLoan->kode_peminjaman} oleh {$lockedLoan->nama_peminjam}";
+                    $unit->recordHistory(
+                        $petugas->id,
+                        'Pengembalian',
+                        "Dikembalikan rusak ({$lockedLoan->kode_peminjaman}): {$deskripsi}"
+                    );
+
+                    LaporanKerusakan::create([
+                        'unit_alat_id' => $unit->id,
+                        'bahan_habis_pakai_id' => null,
+                        'plp_teknisi_id' => $plpId,
+                        'nama_alat_unit' => trim(($unit->jenisAlat?->nama ?? 'Unit alat').' '.$unit->kode_inventaris),
+                        'bagian_rusak' => 'Kerusakan saat pengembalian',
+                        'tingkat_kerusakan' => 'Minor',
+                        'ditemukan_saat' => 'Pengembalian',
+                        'deskripsi_kerusakan' => $deskripsi,
+                        'tindak_lanjut' => 'Ajukan perbaikan',
+                        'status' => 'Dilaporkan',
+                        'status_kalab' => 'Belum Ditinjau',
+                    ]);
+                    $damageCount++;
+                } else {
+                    $hasLoss = true;
+                    $unit->update([
+                        'status' => 'Tidak tersedia',
+                        'catatan' => $itemCatatan ?: "Dilaporkan hilang pada {$lockedLoan->kode_peminjaman}",
+                    ]);
+                    $unit->recordHistory(
+                        $petugas->id,
+                        'Pengembalian',
+                        "Dilaporkan hilang pada pengembalian {$lockedLoan->kode_peminjaman} ({$lockedLoan->nama_peminjam})"
+                    );
+                }
+            }
+
+            $bahanInputs = $validated['bahan'] ?? [];
+            foreach ($lockedLoan->rincian->where('tipe_item', 'bahan') as $rincian) {
+                $bahan = $rincian->bahan_habis_pakai_id
+                    ? BahanHabisPakai::whereKey($rincian->bahan_habis_pakai_id)->lockForUpdate()->first()
+                    : null;
+
+                if (! $bahan) {
+                    continue;
+                }
+
+                if ($bahan->sifat !== 'Pakai ulang') {
+                    RincianPengembalian::create([
+                        'pengembalian_id' => $pengembalian->id,
+                        'serah_unit_id' => null,
+                        'rincian_peminjaman_id' => $rincian->id,
+                        'jumlah_kembali' => 0,
+                        'kondisi_kembali' => 'Habis terpakai',
+                        'lengkap' => true,
+                        'bersih' => true,
+                        'catatan' => null,
+                    ]);
+
+                    continue;
+                }
+
+                $input = $bahanInputs[$rincian->id] ?? [];
+                $kondisiBahan = $input['kondisi_kembali'] ?? 'Kembali, layak pakai';
+                $jumlahKembali = min($rincian->jumlah, max(0, (int) ($input['jumlah_kembali'] ?? $rincian->jumlah)));
+                $catatanBahan = filled($input['catatan'] ?? null) ? trim((string) $input['catatan']) : null;
+
+                RincianPengembalian::create([
+                    'pengembalian_id' => $pengembalian->id,
+                    'serah_unit_id' => null,
+                    'rincian_peminjaman_id' => $rincian->id,
+                    'jumlah_kembali' => $jumlahKembali,
+                    'kondisi_kembali' => $kondisiBahan,
+                    'lengkap' => $jumlahKembali >= $rincian->jumlah,
+                    'bersih' => $kondisiBahan === 'Kembali, layak pakai',
+                    'catatan' => $catatanBahan,
+                ]);
+
+                if ($kondisiBahan === 'Kembali, layak pakai' && $jumlahKembali > 0) {
+                    $bahan->adjustStock('masuk', $jumlahKembali);
+                }
+
+                if ($kondisiBahan === 'Rusak / patah') {
+                    $hasDamage = true;
+                    $deskripsi = $catatanBahan
+                        ?: "Bahan pakai ulang rusak/patah saat pengembalian {$lockedLoan->kode_peminjaman} oleh {$lockedLoan->nama_peminjam}";
+
+                    LaporanKerusakan::create([
+                        'unit_alat_id' => null,
+                        'bahan_habis_pakai_id' => $bahan->id,
+                        'plp_teknisi_id' => $plpId,
+                        'nama_alat_unit' => trim($bahan->nama.' '.$bahan->kode),
+                        'bagian_rusak' => 'Rusak / patah saat pengembalian',
+                        'tingkat_kerusakan' => 'Minor',
+                        'ditemukan_saat' => 'Pengembalian',
+                        'deskripsi_kerusakan' => $deskripsi,
+                        'tindak_lanjut' => 'Ajukan perbaikan',
+                        'status' => 'Dilaporkan',
+                        'status_kalab' => 'Belum Ditinjau',
+                    ]);
+                    $damageCount++;
+                }
+            }
+
+            $hasilAkhir = match (true) {
+                $hasDamage && $hasLoss => 'Rusak & Hilang',
+                $hasDamage => 'Rusak',
+                $hasLoss => 'Hilang',
+                default => 'Lengkap, baik',
+            };
+
+            $pengembalian->update(['hasil' => $hasilAkhir]);
+            $lockedLoan->update(['status' => 'Selesai']);
+
+            return [$hasilAkhir, $damageCount];
+        });
+    }
+}

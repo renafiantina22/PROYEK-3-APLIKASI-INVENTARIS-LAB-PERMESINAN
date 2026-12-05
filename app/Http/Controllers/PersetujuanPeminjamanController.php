@@ -6,17 +6,18 @@ use App\Models\BahanHabisPakai;
 use App\Models\JenisAlat;
 use App\Models\Peminjaman;
 use App\Models\RincianPeminjaman;
-use App\Models\SerahUnit;
 use App\Models\UnitAlat;
+use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PersetujuanPeminjamanController extends Controller
 {
+    public function __construct(private readonly PeminjamanService $peminjamanService) {}
+
     public function index(Request $request): View
     {
         $query = trim((string) $request->query('q', ''));
@@ -134,110 +135,13 @@ class PersetujuanPeminjamanController extends Controller
             'catatan_awal' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $user = $request->user()->load('plpTeknisi');
-        $plpId = $user->plpTeknisi?->id;
-
-        $kondisiAwal = $validated['kondisi_awal'] ?? 'Baik';
-        $lengkapAwal = $request->has('lengkap_awal') ? $request->boolean('lengkap_awal') : true;
-        $bersihAwal = $request->has('bersih_awal') ? $request->boolean('bersih_awal') : true;
-        $catatanAwal = filled($validated['catatan_awal'] ?? null) ? trim($validated['catatan_awal']) : null;
-
         try {
-            $jumlahUnitDiserahkan = DB::transaction(function () use (
-                $peminjaman,
-                $user,
-                $plpId,
-                $kondisiAwal,
-                $lengkapAwal,
-                $bersihAwal,
-                $catatanAwal
-            ) {
-                $lockedLoan = Peminjaman::whereKey($peminjaman->id)
-                    ->lockForUpdate()
-                    ->with(['rincian.jenisAlat', 'rincian.bahanHabisPakai'])
-                    ->firstOrFail();
-
-                if ($lockedLoan->status !== 'Diajukan') {
-                    throw ValidationException::withMessages([
-                        'status' => "Pengajuan {$lockedLoan->kode_peminjaman} sudah tidak berstatus Diajukan.",
-                    ]);
-                }
-
-                if ($lockedLoan->rincian->isEmpty()) {
-                    throw ValidationException::withMessages([
-                        'rincian' => 'Tidak ada item alat atau bahan pada pengajuan ini.',
-                    ]);
-                }
-
-                $allocatedCount = 0;
-                $waktuSerah = now();
-
-                foreach ($lockedLoan->rincian as $rincian) {
-                    if ($rincian->tipe_item === 'alat' && $rincian->jenis_alat_id) {
-                        $units = UnitAlat::where('jenis_alat_id', $rincian->jenis_alat_id)
-                            ->where('status', 'Tersedia')
-                            ->where('kondisi', 'Baik')
-                            ->orderBy('kode_inventaris')
-                            ->limit($rincian->jumlah)
-                            ->lockForUpdate()
-                            ->get();
-
-                        if ($units->count() < $rincian->jumlah) {
-                            $namaAlat = $rincian->jenisAlat?->nama ?? 'Alat';
-                            throw ValidationException::withMessages([
-                                'stok' => "Stok unit {$namaAlat} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$units->count()} unit).",
-                            ]);
-                        }
-
-                        foreach ($units as $unit) {
-                            $unit->update(['status' => 'Dipinjam']);
-
-                            SerahUnit::create([
-                                'peminjaman_id' => $lockedLoan->id,
-                                'rincian_peminjaman_id' => $rincian->id,
-                                'unit_alat_id' => $unit->id,
-                                'diserahkan_oleh' => $plpId,
-                                'waktu_serah' => $waktuSerah,
-                                'kondisi_awal' => $kondisiAwal,
-                                'lengkap_awal' => $lengkapAwal,
-                                'bersih_awal' => $bersihAwal,
-                                'catatan_awal' => $catatanAwal,
-                            ]);
-
-                            $unit->recordHistory(
-                                $user->id,
-                                'Peminjaman',
-                                "Dipinjam {$lockedLoan->nama_peminjam} ({$lockedLoan->kode_peminjaman})"
-                            );
-
-                            $allocatedCount++;
-                        }
-                    } elseif ($rincian->tipe_item === 'bahan' && $rincian->bahan_habis_pakai_id) {
-                        $bahan = BahanHabisPakai::whereKey($rincian->bahan_habis_pakai_id)
-                            ->lockForUpdate()
-                            ->first();
-
-                        if (! $bahan || $bahan->stok < $rincian->jumlah) {
-                            $namaBahan = $bahan?->nama ?? 'Bahan';
-                            $stokAda = $bahan?->stok ?? 0;
-                            throw ValidationException::withMessages([
-                                'stok' => "Stok bahan {$namaBahan} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$stokAda}).",
-                            ]);
-                        }
-
-                        $bahan->adjustStock('keluar', $rincian->jumlah);
-                    }
-                }
-
-                $lockedLoan->update([
-                    'status' => 'Aktif',
-                    'alasan_tolak' => null,
-                    'diverifikasi_oleh' => $plpId,
-                    'diverifikasi_pada' => $waktuSerah,
-                ]);
-
-                return $allocatedCount;
-            });
+            $jumlahUnitDiserahkan = $this->peminjamanService->approveAndHandover($peminjaman, $request->user(), [
+                'kondisi_awal' => $validated['kondisi_awal'] ?? 'Baik',
+                'lengkap_awal' => $request->has('lengkap_awal') ? $request->boolean('lengkap_awal') : true,
+                'bersih_awal' => $request->has('bersih_awal') ? $request->boolean('bersih_awal') : true,
+                'catatan_awal' => $validated['catatan_awal'] ?? null,
+            ]);
         } catch (ValidationException $e) {
             return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
                 ->with('error', collect($e->errors())->flatten()->first() ?? 'Peminjaman gagal disetujui.');
