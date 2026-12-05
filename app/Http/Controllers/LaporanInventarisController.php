@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLaporanInventarisRequest;
+use App\Models\BahanHabisPakai;
 use App\Models\LaporanInventaris;
+use App\Models\RincianLaporan;
+use App\Models\UnitAlat;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +55,7 @@ class LaporanInventarisController extends Controller
 
         $validated = $request->validated();
         $laporan = DB::transaction(function () use ($adminId, $validated): LaporanInventaris {
-            return LaporanInventaris::create([
+            $laporan = LaporanInventaris::create([
                 'admin_id' => $adminId,
                 'nomor_dokumen' => $this->nomorDokumenBerikutnya(),
                 'isi_laporan' => trim($validated['isi_laporan']),
@@ -64,11 +67,15 @@ class LaporanInventarisController extends Controller
                 'status_laporan' => 'Ditinjau Kalab',
                 'status_kalab' => 'Belum Ditinjau',
             ]);
+
+            $this->buatSnapshotInventaris($laporan);
+
+            return $laporan;
         });
 
         return redirect()
             ->route('laporan-inventaris.index')
-            ->with('success', "Laporan {$laporan->nomor_dokumen} berhasil dibuat dan diajukan untuk ditinjau.");
+            ->with('success', "Laporan {$laporan->nomor_dokumen} berhasil dibuat dengan snapshot inventaris dan diajukan untuk ditinjau.");
     }
 
     public function show(LaporanInventaris $laporanInventaris): View
@@ -164,5 +171,76 @@ class LaporanInventarisController extends Controller
         }
 
         return $nomorDokumen;
+    }
+
+    private function buatSnapshotInventaris(LaporanInventaris $laporan): void
+    {
+        $unitAlats = UnitAlat::with(['jenisAlat', 'area', 'lemari', 'rak'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($unitAlats as $unitAlat) {
+            $jenisAlat = $unitAlat->jenisAlat;
+            $namaAlat = trim(($jenisAlat?->nama ?? 'Alat') . ' ' . $unitAlat->kode_inventaris);
+            $spesifikasi = array_filter([
+                $unitAlat->merek,
+                $jenisAlat?->spesifikasi,
+            ]);
+
+            RincianLaporan::create([
+                'laporan_id' => $laporan->getKey(),
+                'bahan_habis_pakai_id' => null,
+                'nama_item_salinan' => $this->potongStringSnapshot($namaAlat),
+                'kategori_salinan' => $this->potongStringSnapshot($jenisAlat?->kategori ?? 'Alat'),
+                'spesifikasi_salinan' => $spesifikasi !== [] ? implode(' · ', $spesifikasi) : null,
+                'lokasi_salinan' => $this->lokasiSnapshot($unitAlat),
+                'kondisi_stok_salinan' => $this->potongStringSnapshot((string) $unitAlat->kondisi),
+                'status_salinan' => $this->potongStringSnapshot((string) $unitAlat->status),
+                'tinjauan_kalab' => null,
+            ]);
+        }
+
+        $bahanList = BahanHabisPakai::with(['area', 'lemari', 'rak'])
+            ->orderBy('id')
+            ->get();
+
+        foreach ($bahanList as $bahan) {
+            $stokSnapshot = sprintf(
+                'Stok %d %s; minimum %d %s',
+                $bahan->stok,
+                $bahan->satuan,
+                $bahan->min_stok,
+                $bahan->satuan
+            );
+            $spesifikasi = array_filter([$bahan->merek, $bahan->spesifikasi]);
+
+            RincianLaporan::create([
+                'laporan_id' => $laporan->getKey(),
+                'bahan_habis_pakai_id' => $bahan->getKey(),
+                'nama_item_salinan' => $this->potongStringSnapshot(trim($bahan->nama . ' ' . $bahan->kode)),
+                'kategori_salinan' => $this->potongStringSnapshot('Bahan habis pakai · ' . $bahan->sifat),
+                'spesifikasi_salinan' => $spesifikasi !== [] ? implode(' · ', $spesifikasi) : null,
+                'lokasi_salinan' => $this->lokasiSnapshot($bahan),
+                'kondisi_stok_salinan' => $this->potongStringSnapshot($stokSnapshot),
+                'status_salinan' => $this->potongStringSnapshot((string) ($bahan->status ?: $bahan->hitungStatus())),
+                'tinjauan_kalab' => null,
+            ]);
+        }
+    }
+
+    private function lokasiSnapshot(UnitAlat|BahanHabisPakai $item): ?string
+    {
+        $lokasi = implode(' › ', array_filter([
+            $item->area?->nama,
+            $item->lemari?->nama,
+            $item->rak?->nama,
+        ]));
+
+        return $lokasi !== '' ? $this->potongStringSnapshot($lokasi) : null;
+    }
+
+    private function potongStringSnapshot(string $value): string
+    {
+        return mb_substr(trim($value), 0, 255);
     }
 }
