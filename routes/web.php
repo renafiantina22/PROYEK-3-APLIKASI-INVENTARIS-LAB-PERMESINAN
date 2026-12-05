@@ -10,6 +10,7 @@ use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
+use App\Http\Controllers\PengembalianController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PersetujuanPeminjamanController;
 use Illuminate\Support\Facades\Auth;
@@ -206,6 +207,28 @@ Route::middleware(['auth', 'role:plp_teknisi'])
 
         Route::delete('/{peminjaman}/rincian/{rincian}', [PersetujuanPeminjamanController::class, 'destroyItem'])
             ->name('rincian.destroy');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('pengembalian')
+    ->name('pengembalian.')
+    ->group(function () {
+        Route::get('/', [PengembalianController::class, 'index'])
+            ->name('index');
+
+        Route::post('/{peminjaman}/selesai', [PengembalianController::class, 'store'])
+            ->name('store');
+    });
+
+Route::middleware(['auth', 'role:plp_teknisi'])
+    ->prefix('peminjaman')
+    ->name('peminjaman.')
+    ->group(function () {
+        Route::get('/aktif', [PengembalianController::class, 'aktif'])
+            ->name('aktif');
+
+        Route::get('/riwayat', [PengembalianController::class, 'riwayat'])
+            ->name('riwayat');
     });
 
 Route::middleware(['auth', 'role:peminjam'])

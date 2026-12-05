@@ -106,10 +106,22 @@
                   <span class="nav-item-text">Persetujuan Peminjaman</span>
                 </span>
               </a>
+              <a href="{{ $routeHref('peminjaman.aktif') }}" class="nav-item {{ request()->routeIs('peminjaman.aktif') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span class="nav-item-text">Peminjaman Aktif</span>
+                </span>
+              </a>
               <a href="{{ $routeHref('pengembalian.index') }}" class="nav-item {{ request()->routeIs('pengembalian.*') ? 'active' : '' }}">
                 <span class="nav-item-main">
                   <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
                   <span class="nav-item-text">Pengembalian</span>
+                </span>
+              </a>
+              <a href="{{ $routeHref('peminjaman.riwayat') }}" class="nav-item {{ request()->routeIs('peminjaman.riwayat') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                  <span class="nav-item-text">Riwayat Peminjaman</span>
                 </span>
               </a>
               <a href="{{ $routeHref('paket.index') }}" class="nav-item {{ request()->routeIs('paket.*') ? 'active' : '' }}">
