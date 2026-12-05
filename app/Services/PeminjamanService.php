@@ -172,7 +172,7 @@ class PeminjamanService
                 $bersih = $kondisi === 'Hilang' ? false : (bool) ($input['bersih'] ?? true);
                 $itemCatatan = filled($input['catatan'] ?? null) ? trim((string) $input['catatan']) : null;
 
-                RincianPengembalian::create([
+                $rincianPengembalian = RincianPengembalian::create([
                     'pengembalian_id' => $pengembalian->id,
                     'serah_unit_id' => $serah->id,
                     'rincian_peminjaman_id' => $serah->rincian_peminjaman_id,
@@ -215,6 +215,7 @@ class PeminjamanService
                     LaporanKerusakan::create([
                         'unit_alat_id' => $unit->id,
                         'bahan_habis_pakai_id' => null,
+                        'rincian_pengembalian_id' => $rincianPengembalian->getKey(),
                         'plp_teknisi_id' => $plpId,
                         'nama_alat_unit' => trim(($unit->jenisAlat?->nama ?? 'Unit alat').' '.$unit->kode_inventaris),
                         'bagian_rusak' => 'Kerusakan saat pengembalian',
@@ -270,7 +271,7 @@ class PeminjamanService
                 $jumlahKembali = min($rincian->jumlah, max(0, (int) ($input['jumlah_kembali'] ?? $rincian->jumlah)));
                 $catatanBahan = filled($input['catatan'] ?? null) ? trim((string) $input['catatan']) : null;
 
-                RincianPengembalian::create([
+                $rincianPengembalian = RincianPengembalian::create([
                     'pengembalian_id' => $pengembalian->id,
                     'serah_unit_id' => null,
                     'rincian_peminjaman_id' => $rincian->id,
@@ -293,6 +294,7 @@ class PeminjamanService
                     LaporanKerusakan::create([
                         'unit_alat_id' => null,
                         'bahan_habis_pakai_id' => $bahan->id,
+                        'rincian_pengembalian_id' => $rincianPengembalian->getKey(),
                         'plp_teknisi_id' => $plpId,
                         'nama_alat_unit' => trim($bahan->nama.' '.$bahan->kode),
                         'bagian_rusak' => 'Rusak / patah saat pengembalian',

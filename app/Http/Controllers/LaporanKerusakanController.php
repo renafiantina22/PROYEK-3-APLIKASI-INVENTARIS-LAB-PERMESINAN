@@ -40,6 +40,8 @@ class LaporanKerusakanController extends Controller
             'bahanHabisPakai.lemari',
             'bahanHabisPakai.rak',
             'plpTeknisi.user',
+            'rincianPengembalian.pengembalian.peminjaman',
+            'rincianPengembalian.rincianPeminjaman',
         ];
 
         $query = LaporanKerusakan::with($relations)->latest();

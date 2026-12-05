@@ -181,6 +181,7 @@ class AlurPeminjamanEndToEndTest extends TestCase
         $this->assertSame(9, $bahanHabis->fresh()->stok);
         $this->assertDatabaseHas('laporan_kerusakan', [
             'unit_alat_id' => $u2->id,
+            'rincian_pengembalian_id' => $loan->pengembalian->rincian()->where('serah_unit_id', $s2->id)->value('id'),
             'ditemukan_saat' => 'Pengembalian',
             'status' => 'Dilaporkan',
         ]);

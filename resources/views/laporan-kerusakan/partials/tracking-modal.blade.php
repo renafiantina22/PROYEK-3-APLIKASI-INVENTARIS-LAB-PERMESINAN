@@ -12,6 +12,8 @@
       'Perlu Revisi' => 'badge-warn',
       default => 'badge-neutral',
   };
+  $pengembalianSumber = $laporanKerusakan->rincianPengembalian?->pengembalian;
+  $peminjamanSumber = $pengembalianSumber?->peminjaman;
   $pesanTahap = match ($laporanKerusakan->status) {
       'Ditinjau Kalab' => 'Hasil pemeriksaan Admin sudah dikirim dan menunggu keputusan Kalab.',
       'Disetujui Kalab' => 'Kalab telah menyetujui tindak lanjut. Admin dapat menyelesaikan prosesnya.',
@@ -53,6 +55,11 @@
         <div><dt>Tinjauan Kalab</dt><dd><span class="badge {{ $statusKalabClass }}">{{ $laporanKerusakan->status_kalab ?: 'Belum Ditinjau' }}</span></dd></div>
         <div><dt>Tanggal Dilaporkan</dt><dd>{{ $laporanKerusakan->created_at?->format('d/m/Y H:i') ?? '—' }}</dd></div>
         <div><dt>Tanggal Tinjauan Kalab</dt><dd>{{ $laporanKerusakan->waktu_kalab ? \Illuminate\Support\Carbon::parse($laporanKerusakan->waktu_kalab)->format('d/m/Y H:i') : 'Belum ditinjau' }}</dd></div>
+        @if ($peminjamanSumber)
+          <div><dt>No. Peminjaman Sumber</dt><dd>{{ $peminjamanSumber->kode_peminjaman }}</dd></div>
+          <div><dt>Peminjam</dt><dd>{{ $peminjamanSumber->nama_peminjam }}</dd></div>
+          <div><dt>Kondisi Pengembalian</dt><dd>{{ $laporanKerusakan->rincianPengembalian->kondisi_kembali }}</dd></div>
+        @endif
         <div class="damage-detail-wide"><dt>Catatan Laporan</dt><dd>{{ $laporanKerusakan->deskripsi_kerusakan ?: '—' }}</dd></div>
         @if ($laporanKerusakan->catatan_pemeriksaan)
           <div class="damage-detail-wide"><dt>Catatan Pemeriksaan Admin</dt><dd>{{ $laporanKerusakan->catatan_pemeriksaan }}</dd></div>

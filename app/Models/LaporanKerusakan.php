@@ -30,4 +30,9 @@ class LaporanKerusakan extends Model
     {
         return $this->belongsTo(PlpTeknisi::class, 'plp_teknisi_id');
     }
+
+    public function rincianPengembalian(): BelongsTo
+    {
+        return $this->belongsTo(RincianPengembalian::class, 'rincian_pengembalian_id');
+    }
 }
