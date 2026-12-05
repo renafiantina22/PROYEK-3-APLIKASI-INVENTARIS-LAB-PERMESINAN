@@ -28,20 +28,26 @@
           <div class="form-grid-4">
             <div class="field-group">
               <label for="alat-inv">No. inventaris resmi <span class="req-star">*</span></label>
-              <input id="alat-inv" name="kode_inventaris" class="input" value="{{ old('kode_inventaris') }}" placeholder="INV0025" required />
+              <input id="alat-inv" name="kode_inventaris" class="input" value="{{ old('kode_inventaris') }}" placeholder="INV0025 (dari pengelola aset)" required />
             </div>
             <div class="field-group">
-              <label for="alat-jenis">Jenis Alat <span class="req-star">*</span></label>
-              <select id="alat-jenis" name="jenis_alat_id" class="select" required>
-                @foreach ($jenisAlats as $ja)
-                  <option value="{{ $ja->id }}" {{ (string) old('jenis_alat_id') === (string) $ja->id ? 'selected' : '' }}>{{ $ja->nama }} ({{ $ja->kategori }})</option>
-                @endforeach
-                <option value="__new__" {{ $jenisAlats->isEmpty() || old('jenis_alat_id') === '__new__' ? 'selected' : '' }}>+ Buat jenis alat baru</option>
+              <label for="alat-nama">Nama alat <span class="req-star">*</span></label>
+              <input id="alat-nama" name="nama_alat" class="input" value="{{ old('nama_alat') }}" placeholder="Contoh: Jangka sorong digital" required />
+            </div>
+            <div class="field-group">
+              <label for="alat-merek">Merk</label>
+              <input id="alat-merek" name="merek" class="input" value="{{ old('merek') }}" placeholder="Contoh: Mitutoyo / Krisbow" />
+            </div>
+            <div class="field-group">
+              <label for="alat-kat">Kategori <span class="req-star">*</span></label>
+              <select id="alat-kat" name="kategori" class="select" required>
+                <option value="Alat kecil" {{ old('kategori', 'Alat kecil') === 'Alat kecil' ? 'selected' : '' }}>Alat kecil</option>
+                <option value="Alat besar" {{ old('kategori') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
               </select>
             </div>
-            <div class="field-group">
-              <label for="alat-merek">Merek</label>
-              <input id="alat-merek" name="merek" class="input" value="{{ old('merek') }}" placeholder="Contoh: Mitutoyo / Krisbow" />
+            <div class="field-group" style="grid-column: span 2;">
+              <label for="alat-spek">Spesifikasi <span class="req-star">*</span></label>
+              <input id="alat-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="ukuran, tipe, ketelitian" required />
             </div>
             <div class="field-group">
               <label for="alat-kondisi">Kondisi <span class="req-star">*</span></label>
@@ -50,53 +56,12 @@
                 <option value="Rusak" {{ old('kondisi') === 'Rusak' ? 'selected' : '' }}>Rusak</option>
               </select>
             </div>
-          </div>
-
-          <div id="new-jenis-fields" class="grid-4 {{ $jenisAlats->isNotEmpty() && old('jenis_alat_id') !== '__new__' ? 'hidden' : '' }}">
             <div class="field-group">
-              <label for="new-jenis-nama">Nama Jenis Alat Baru <span class="req-star">*</span></label>
-              <input id="new-jenis-nama" name="nama_jenis_baru" class="input" value="{{ old('nama_jenis_baru') }}" placeholder="Contoh: Jangka sorong digital" />
-            </div>
-            <div class="field-group">
-              <label for="new-jenis-kat">Kategori <span class="req-star">*</span></label>
-              <select id="new-jenis-kat" name="kategori" class="select">
-                <option value="Alat kecil" {{ old('kategori', 'Alat kecil') === 'Alat kecil' ? 'selected' : '' }}>Alat kecil</option>
-                <option value="Alat besar" {{ old('kategori') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="new-jenis-ukur">Kelompok Alat <span class="req-star">*</span></label>
-              <select id="new-jenis-ukur" name="jenis_ukur" class="select">
-                <option value="Alat ukur" {{ old('jenis_ukur', 'Alat ukur') === 'Alat ukur' ? 'selected' : '' }}>Alat ukur</option>
-                <option value="Alat tangan" {{ old('jenis_ukur') === 'Alat tangan' ? 'selected' : '' }}>Alat tangan</option>
-                <option value="Alat besar" {{ old('jenis_ukur') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="new-jenis-spek">Spesifikasi</label>
-              <input id="new-jenis-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ukuran, tipe, ketelitian" />
-            </div>
-          </div>
-
-          <div class="grid-3">
-            <div class="field-group">
-              <label for="alat-status">Status <span class="req-star">*</span></label>
-              <select id="alat-status" name="status" class="select" required>
-                <option value="Tersedia" {{ old('status', 'Tersedia') === 'Tersedia' ? 'selected' : '' }}>Tersedia</option>
-                <option value="Dipinjam" {{ old('status') === 'Dipinjam' ? 'selected' : '' }}>Dipinjam</option>
-                <option value="Tidak tersedia" {{ old('status') === 'Tidak tersedia' ? 'selected' : '' }}>Tidak tersedia</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="alat-catatan">Catatan</label>
-              <input id="alat-catatan" name="catatan" class="input" value="{{ old('catatan') }}" placeholder="Opsional" />
-            </div>
-            <div class="field-group">
-              <label for="alat-gambar">Foto / Gambar Alat</label>
+              <label for="alat-gambar">Foto</label>
               <input id="alat-gambar" type="file" name="gambar" class="input" accept="image/*" />
             </div>
           </div>
-          <p class="footer-note">Satu nomor inventaris mewakili satu unit fisik.</p>
+          <p class="footer-note">Satu nomor = satu unit. Untuk beberapa unit sejenis, tambahkan satu per satu.</p>
         </section>
 
         <section class="card stack-16">
@@ -111,7 +76,7 @@
               </select>
             </div>
             <div class="field-group">
-              <label for="loc-lemari">Lemari (opsional)</label>
+              <label for="loc-lemari">Lemari / Loker (opsional)</label>
               <select id="loc-lemari" name="lemari_id" class="select">
                 <option value="">— Simpan langsung di Area (tanpa lemari) —</option>
                 @foreach ($allLemaris as $lk)
@@ -129,6 +94,7 @@
               </select>
             </div>
           </div>
+          <p class="footer-note">Nomor inventaris diberikan pengelola aset; lab mencatat alat yang sudah terdaftar.</p>
         </section>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap;">

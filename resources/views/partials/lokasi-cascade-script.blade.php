@@ -36,20 +36,5 @@
       lemariSel.addEventListener('change', filterRak);
       filterLemari();
     }
-
-    const jenisSel = document.getElementById('alat-jenis');
-    const newJenisWrap = document.getElementById('new-jenis-fields');
-    const newJenisNama = document.getElementById('new-jenis-nama');
-    if (jenisSel && newJenisWrap) {
-      const syncJenisFields = () => {
-        const isNew = !jenisSel.value || jenisSel.value === '__new__';
-        newJenisWrap.classList.toggle('hidden', !isNew);
-        if (newJenisNama) {
-          newJenisNama.required = isNew;
-        }
-      };
-      jenisSel.addEventListener('change', syncJenisFields);
-      syncJenisFields();
-    }
   })();
 </script>

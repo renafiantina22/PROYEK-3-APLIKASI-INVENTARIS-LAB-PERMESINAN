@@ -249,8 +249,7 @@ class LokasiController extends Controller
 
     public function storeAlat(Request $request): RedirectResponse
     {
-        $isNewJenis = ! $request->filled('jenis_alat_id') || $request->input('jenis_alat_id') === '__new__';
-        $validated = $request->validate(UnitAlat::creationRules($isNewJenis));
+        $validated = $request->validate(UnitAlat::creationRules());
 
         $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
@@ -260,6 +259,7 @@ class LokasiController extends Controller
         );
 
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
+        $status = $validated['status'] ?? ($validated['kondisi'] === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
@@ -269,7 +269,7 @@ class LokasiController extends Controller
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
             'kondisi' => $validated['kondisi'],
-            'status' => $validated['status'],
+            'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());

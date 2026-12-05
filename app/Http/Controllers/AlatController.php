@@ -74,8 +74,7 @@ class AlatController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $isNewJenis = ! $request->filled('jenis_alat_id') || $request->input('jenis_alat_id') === '__new__';
-        $validated = $request->validate(UnitAlat::creationRules($isNewJenis));
+        $validated = $request->validate(UnitAlat::creationRules());
 
         $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
@@ -85,6 +84,7 @@ class AlatController extends Controller
         );
 
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
+        $status = $validated['status'] ?? ($validated['kondisi'] === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
@@ -94,7 +94,7 @@ class AlatController extends Controller
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
             'kondisi' => $validated['kondisi'],
-            'status' => $validated['status'],
+            'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());
@@ -136,25 +136,17 @@ class AlatController extends Controller
 
     public function update(Request $request, UnitAlat $unitAlat): RedirectResponse
     {
-        $validated = $request->validate([
-            'kode_inventaris' => ['required', 'string', 'max:30', Rule::unique('unit_alat', 'kode_inventaris')->ignore($unitAlat->id)],
-            'jenis_alat_id' => ['required', 'exists:jenis_alat,id'],
-            'merek' => ['nullable', 'string', 'max:100'],
-            'area_id' => ['required', 'exists:area_penyimpanan,id'],
-            'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
-            'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
-            'kondisi' => ['required', Rule::in(['Baik', 'Rusak'])],
-            'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
-            'catatan' => ['nullable', 'string', 'max:500'],
-            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
+        $validated = $request->validate(UnitAlat::updateRules($unitAlat->id));
 
-        $unitAlat->load(['area', 'lemari', 'rak']);
+        $unitAlat->load(['jenisAlat', 'area', 'lemari', 'rak']);
         $oldKode = $unitAlat->kode_inventaris;
+        $oldNama = $unitAlat->jenisAlat?->nama;
+        $oldMerek = $unitAlat->merek;
         $oldLocation = $unitAlat->lokasiLabel();
         $oldKondisi = $unitAlat->kondisi;
         $oldStatus = $unitAlat->status;
 
+        $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
             (int) $validated['area_id'],
             ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
@@ -162,25 +154,29 @@ class AlatController extends Controller
         );
 
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat', $unitAlat->gambar);
+        $status = $validated['status'] ?? $unitAlat->status;
 
         $unitAlat->update([
             'kode_inventaris' => $validated['kode_inventaris'],
-            'jenis_alat_id' => (int) $validated['jenis_alat_id'],
+            'jenis_alat_id' => $jenisAlatId,
             'merek' => $validated['merek'] ?? null,
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
             'kondisi' => $validated['kondisi'],
-            'status' => $validated['status'],
+            'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ]);
 
-        $unitAlat->load(['area', 'lemari', 'rak']);
+        $unitAlat->load(['jenisAlat', 'area', 'lemari', 'rak']);
         $newLocation = $unitAlat->lokasiLabel();
         $changes = [];
         if ($oldKode !== $unitAlat->kode_inventaris) {
             $changes[] = "kode diubah menjadi {$unitAlat->kode_inventaris}";
+        }
+        if ($oldNama !== $unitAlat->jenisAlat?->nama || $oldMerek !== $unitAlat->merek) {
+            $changes[] = 'informasi alat diperbarui';
         }
         if ($oldLocation !== $newLocation) {
             $changes[] = "lokasi dipindah ke {$newLocation}";
@@ -258,7 +254,6 @@ class AlatController extends Controller
     private function formDependencies(): array
     {
         return [
-            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
             'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
             'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
             'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
