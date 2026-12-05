@@ -23,6 +23,7 @@ class LaporanKerusakanController extends Controller
             'Dilaporkan',
             'Ditinjau Kalab',
             'Disetujui Kalab',
+            'Ditolak Kalab',
             'Selesai',
         ];
         $statusFilter = (string) $request->query('status', 'Semua');

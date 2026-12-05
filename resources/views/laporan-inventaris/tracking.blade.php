@@ -14,7 +14,7 @@
   @php
     $tahapAktif = match ($laporanInventaris->status_laporan) {
         'Disetujui Kalab' => 3,
-        'Perlu Revisi' => 2,
+        'Perlu Revisi', 'Ditolak Kalab' => 3,
         default => 2,
     };
   @endphp
@@ -26,7 +26,7 @@
           <h2 class="card-title">Alur laporan {{ $laporanInventaris->nomor_dokumen }}</h2>
           <p class="meta-note">{{ $laporanInventaris->kategori_periode }} · {{ $laporanInventaris->periode }}</p>
         </div>
-        <span class="badge {{ $laporanInventaris->status_laporan === 'Disetujui Kalab' ? 'badge-ok' : ($laporanInventaris->status_laporan === 'Perlu Revisi' ? 'badge-danger' : 'badge-warn') }}">{{ $laporanInventaris->status_laporan }}</span>
+        <span class="badge {{ $laporanInventaris->status_laporan === 'Disetujui Kalab' ? 'badge-ok' : (in_array($laporanInventaris->status_laporan, ['Perlu Revisi', 'Ditolak Kalab'], true) ? 'badge-danger' : 'badge-warn') }}">{{ $laporanInventaris->status_laporan }}</span>
       </div>
 
       <div class="stepper-box">
@@ -50,7 +50,7 @@
 
       @if ($laporanInventaris->catatan_revisi)
         <div class="inline-alert" role="status" style="margin-top:16px;">
-          <strong>Catatan revisi Kalab</strong>
+          <strong>Catatan Kalab</strong>
           <p style="margin-top:6px;">{{ $laporanInventaris->catatan_revisi }}</p>
         </div>
       @endif

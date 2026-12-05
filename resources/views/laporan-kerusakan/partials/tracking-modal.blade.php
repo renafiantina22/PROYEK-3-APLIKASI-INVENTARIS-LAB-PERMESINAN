@@ -1,7 +1,8 @@
 @php
   $kodeLaporan = 'DMG-' . str_pad((string) $laporanKerusakan->getKey(), 2, '0', STR_PAD_LEFT);
   $tahapAktif = match ($laporanKerusakan->status) {
-      'Ditinjau Kalab', 'Diperiksa', 'Perlu Revisi' => 2,
+      'Ditinjau Kalab', 'Diperiksa' => 2,
+      'Perlu Revisi', 'Ditolak Kalab' => 3,
       'Disetujui Kalab' => 3,
       'Diperbaiki', 'Dihapuskan', 'Selesai' => 4,
       default => 1,
@@ -18,6 +19,7 @@
       'Ditinjau Kalab' => 'Hasil pemeriksaan Admin sudah dikirim dan menunggu keputusan Kalab.',
       'Disetujui Kalab' => 'Kalab telah menyetujui tindak lanjut. Admin dapat menyelesaikan prosesnya.',
       'Perlu Revisi' => 'Laporan memerlukan revisi sebelum dapat diproses lebih lanjut.',
+      'Ditolak Kalab' => 'Kalab menolak laporan ini. Proses persetujuan tidak dilanjutkan.',
       'Dihapuskan' => 'Proses selesai dengan penghapusan unit dari inventaris.',
       'Diperbaiki', 'Selesai' => 'Tindak lanjut perbaikan telah selesai.',
       default => 'Laporan telah dikirim dan menunggu pemeriksaan Admin.',
@@ -44,7 +46,7 @@
         </div>
       </div>
 
-      <p class="inline-alert {{ $laporanKerusakan->status === 'Perlu Revisi' ? 'inline-alert-danger' : ($tahapAktif === 4 ? 'inline-alert-ok' : 'inline-alert-info') }}">
+      <p class="inline-alert {{ in_array($laporanKerusakan->status, ['Perlu Revisi', 'Ditolak Kalab'], true) ? 'inline-alert-danger' : ($tahapAktif === 4 ? 'inline-alert-ok' : 'inline-alert-info') }}">
         <strong>{{ $laporanKerusakan->status }}:</strong> {{ $pesanTahap }}
       </p>
 

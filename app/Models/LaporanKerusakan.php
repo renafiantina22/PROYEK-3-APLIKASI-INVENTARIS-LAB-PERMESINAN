@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LaporanKerusakan extends Model
 {
@@ -34,5 +35,10 @@ class LaporanKerusakan extends Model
     public function rincianPengembalian(): BelongsTo
     {
         return $this->belongsTo(RincianPengembalian::class, 'rincian_pengembalian_id');
+    }
+
+    public function keputusanPersetujuan(): HasMany
+    {
+        return $this->hasMany(KeputusanPersetujuan::class, 'laporan_kerusakan_id', 'id_kerusakan');
     }
 }

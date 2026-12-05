@@ -18,7 +18,7 @@
           <h2 class="card-title">{{ $laporanInventaris->nomor_dokumen }}</h2>
           <p class="meta-note">Dibuat {{ $laporanInventaris->created_at?->format('d/m/Y H:i') ?? '—' }}</p>
         </div>
-        <span class="badge {{ $laporanInventaris->status_laporan === 'Disetujui Kalab' ? 'badge-ok' : ($laporanInventaris->status_laporan === 'Perlu Revisi' ? 'badge-danger' : 'badge-warn') }}">{{ $laporanInventaris->status_laporan }}</span>
+        <span class="badge {{ $laporanInventaris->status_laporan === 'Disetujui Kalab' ? 'badge-ok' : (in_array($laporanInventaris->status_laporan, ['Perlu Revisi', 'Ditolak Kalab'], true) ? 'badge-danger' : 'badge-warn') }}">{{ $laporanInventaris->status_laporan }}</span>
       </div>
 
       <dl class="approval-meta-grid damage-detail-grid">

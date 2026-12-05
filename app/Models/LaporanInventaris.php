@@ -34,4 +34,9 @@ class LaporanInventaris extends Model
     {
         return $this->hasMany(RincianLaporan::class, 'laporan_id', 'id_laporan');
     }
+
+    public function keputusanPersetujuan(): HasMany
+    {
+        return $this->hasMany(KeputusanPersetujuan::class, 'laporan_id', 'id_laporan');
+    }
 }

@@ -6,6 +6,7 @@ use App\Models\BahanHabisPakai;
 use App\Models\JadwalPerawatan;
 use App\Models\JenisAlat;
 use App\Models\LaporanKerusakan;
+use App\Models\LaporanInventaris;
 use App\Models\Peminjaman;
 use App\Models\RiwayatAlat;
 use App\Models\UnitAlat;
@@ -21,7 +22,7 @@ class DashboardController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
-        $user = $request->user()->load(['peran', 'peminjam', 'plpTeknisi']);
+        $user = $request->user()->load(['peran', 'peminjam', 'plpTeknisi', 'kalab']);
 
         if ($user->hasRole('peminjam')) {
             return redirect()->route('peminjam.portal');
@@ -30,13 +31,54 @@ class DashboardController extends Controller
         $this->peminjamanService->syncStatusTerlambat();
 
         $plpId = $user->hasRole('plp_teknisi') ? $user->plpTeknisi?->getKey() : null;
+        $kalabDashboardData = $user->hasRole('kalab')
+            ? $this->kalabDashboardData()
+            : [
+                'persetujuanKalabMenunggu' => 0,
+                'laporanInventarisKalabCount' => 0,
+                'laporanKerusakanKalabCount' => 0,
+                'laporanInventarisKalab' => collect(),
+                'laporanKerusakanKalab' => collect(),
+                'alatBermasalahKalabCount' => 0,
+            ];
 
         return view('dashboard.index', array_merge(
             ['user' => $user],
+            $kalabDashboardData,
             $this->inventorySummary(),
             $this->operationalSummary($plpId),
             $this->dashboardLists($plpId),
         ));
+    }
+
+    private function kalabDashboardData(): array
+    {
+        $inventarisPending = LaporanInventaris::query()
+            ->where('status_laporan', 'Ditinjau Kalab')
+            ->where('status_kalab', 'Belum Ditinjau');
+        $kerusakanPending = LaporanKerusakan::query()
+            ->where('status', 'Ditinjau Kalab')
+            ->where('status_kalab', 'Belum Ditinjau');
+
+        return [
+            'persetujuanKalabMenunggu' => (clone $inventarisPending)->count() + (clone $kerusakanPending)->count(),
+            'laporanInventarisKalabCount' => (clone $inventarisPending)->count(),
+            'laporanKerusakanKalabCount' => (clone $kerusakanPending)->count(),
+            'laporanInventarisKalab' => (clone $inventarisPending)
+                ->with('admin.user')
+                ->withCount(['rincianLaporan as jumlah_alat' => fn ($query) => $query->where('kategori_salinan', 'not like', 'Bahan habis pakai%')])
+                ->oldest('created_at')
+                ->limit(5)
+                ->get(),
+            'laporanKerusakanKalab' => (clone $kerusakanPending)
+                ->with(['unitAlat.jenisAlat', 'bahanHabisPakai', 'plpTeknisi.user'])
+                ->oldest('created_at')
+                ->limit(5)
+                ->get(),
+            'alatBermasalahKalabCount' => UnitAlat::query()
+                ->where(fn ($query) => $query->where('kondisi', 'Rusak')->orWhere('status', 'Tidak tersedia'))
+                ->count(),
+        ];
     }
 
     private function inventorySummary(): array
@@ -70,7 +112,7 @@ class DashboardController extends Controller
                 'terjadwal' => JadwalPerawatan::where('status_jadwal', 'Terjadwal')->count(),
             ],
             'kerusakanStats' => [
-                'aktif' => (clone $kerusakanQuery)->whereNotIn('status', ['Selesai', 'Diperbaiki', 'Dihapuskan'])->count(),
+                'aktif' => (clone $kerusakanQuery)->whereNotIn('status', ['Selesai', 'Diperbaiki', 'Dihapuskan', 'Ditolak Kalab'])->count(),
                 'total' => (clone $kerusakanQuery)->count(),
             ],
             'peminjamanStats' => [

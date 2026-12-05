@@ -12,7 +12,7 @@
       ? implode(' › ', array_filter([$objek->area?->nama, $objek->lemari?->nama, $objek->rak?->nama]))
       : '—';
   $statusClass = match ($laporanKerusakan->status) {
-      'Dilaporkan', 'Perlu Revisi' => 'badge-danger',
+      'Dilaporkan', 'Perlu Revisi', 'Ditolak Kalab' => 'badge-danger',
       'Ditinjau Kalab', 'Diperiksa' => 'badge-warn',
       'Disetujui Kalab' => 'badge-info',
       'Diperbaiki', 'Selesai' => 'badge-ok',
