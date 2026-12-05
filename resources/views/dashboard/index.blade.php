@@ -425,6 +425,28 @@
           </table>
         </div>
       </section>
+
+      <section class="card">
+        <div class="inventory-card-head">
+          <h2 class="card-title">Jejak Aktivitas Terbaru</h2>
+          <a href="{{ route('log-aktivitas.index') }}" class="btn btn-outline btn-sm">Lihat semua</a>
+        </div>
+        @if ($logAktivitasTerbaru->isNotEmpty())
+          <ul class="inventory-summary-list">
+            @foreach ($logAktivitasTerbaru as $log)
+              <li>
+                <div>
+                  <span>{{ $log->aksi }}</span>
+                  <small>{{ $log->user_label }}</small>
+                </div>
+                <span class="inv-tag">{{ $log->waktu?->format('d/m H:i') }}</span>
+              </li>
+            @endforeach
+          </ul>
+        @else
+          <p class="inventory-empty">Belum ada aktivitas yang tercatat.</p>
+        @endif
+      </section>
     @elseif ($isPlp)
       <section class="card card-flush">
         <div class="card-header-bar">

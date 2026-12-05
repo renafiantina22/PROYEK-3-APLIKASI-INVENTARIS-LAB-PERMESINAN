@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CatatanPerawatanRequest;
 use App\Models\CatatanPerawatan;
 use App\Models\JadwalPerawatan;
+use App\Services\LogAktivitasService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,8 @@ use Throwable;
 
 class CatatanPerawatanController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function create(Request $request): View
     {
         $jadwals = JadwalPerawatan::with([
@@ -67,7 +70,7 @@ class CatatanPerawatanController extends Controller
         ];
 
         try {
-            DB::transaction(function () use ($jadwal, $waktuPerawatan, $jadwalBerikutnya, $catatan): void {
+            DB::transaction(function () use ($jadwal, $waktuPerawatan, $jadwalBerikutnya, $catatan, $request): void {
                 CatatanPerawatan::create($catatan);
 
                 $jadwal->update([
@@ -75,6 +78,11 @@ class CatatanPerawatanController extends Controller
                     'jadwal_berikutnya' => $jadwalBerikutnya->toDateString(),
                     'status_jadwal' => 'Terjadwal',
                 ]);
+
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    'Mencatat perawatan ' . ($jadwal->unitAlat?->kode_inventaris ?? 'unit alat') . ' pada ' . $waktuPerawatan->format('d/m/Y H:i')
+                );
             });
         } catch (Throwable $exception) {
             if ($fotoPath) {

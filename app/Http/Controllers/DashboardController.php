@@ -7,6 +7,7 @@ use App\Models\JadwalPerawatan;
 use App\Models\JenisAlat;
 use App\Models\LaporanKerusakan;
 use App\Models\LaporanInventaris;
+use App\Models\LogAktivitas;
 use App\Models\Peminjaman;
 use App\Models\RiwayatAlat;
 use App\Models\UnitAlat;
@@ -43,7 +44,12 @@ class DashboardController extends Controller
             ];
 
         return view('dashboard.index', array_merge(
-            ['user' => $user],
+            [
+                'user' => $user,
+                'logAktivitasTerbaru' => $user->hasRole('admin')
+                    ? LogAktivitas::query()->latest('waktu')->limit(5)->get()
+                    : collect(),
+            ],
             $kalabDashboardData,
             $this->inventorySummary(),
             $this->operationalSummary($plpId),

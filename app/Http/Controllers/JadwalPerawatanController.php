@@ -6,13 +6,17 @@ use App\Http\Requests\JadwalPerawatanRequest;
 use App\Models\CatatanPerawatan;
 use App\Models\JadwalPerawatan;
 use App\Models\UnitAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 
 class JadwalPerawatanController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(Request $request): View
     {
         $filter = $request->query('filter');
@@ -53,7 +57,14 @@ class JadwalPerawatanController extends Controller
 
     public function store(JadwalPerawatanRequest $request): RedirectResponse
     {
-        JadwalPerawatan::create($request->validated());
+        $data = $request->validated();
+        DB::transaction(function () use ($data, $request): void {
+            $jadwal = JadwalPerawatan::create($data);
+            $this->logAktivitasService->catat(
+                $request->user(),
+                'Membuat jadwal perawatan untuk ' . $this->labelUnitAlat($jadwal)
+            );
+        });
 
         return redirect()
             ->route('perawatan.jadwal.index')
@@ -73,20 +84,36 @@ class JadwalPerawatanController extends Controller
         JadwalPerawatanRequest $request,
         JadwalPerawatan $jadwalPerawatan
     ): RedirectResponse {
-        $jadwalPerawatan->update($request->validated());
+        $labelUnit = $this->labelUnitAlat($jadwalPerawatan);
+        $data = $request->validated();
+        DB::transaction(function () use ($jadwalPerawatan, $data, $labelUnit, $request): void {
+            $jadwalPerawatan->update($data);
+            $this->logAktivitasService->catat($request->user(), 'Memperbarui jadwal perawatan untuk ' . $labelUnit);
+        });
 
         return redirect()
             ->route('perawatan.jadwal.index')
             ->with('success', 'Jadwal perawatan berhasil diperbarui.');
     }
 
-    public function destroy(JadwalPerawatan $jadwalPerawatan): RedirectResponse
+    public function destroy(Request $request, JadwalPerawatan $jadwalPerawatan): RedirectResponse
     {
-        $jadwalPerawatan->delete();
+        $labelUnit = $this->labelUnitAlat($jadwalPerawatan);
+        DB::transaction(function () use ($jadwalPerawatan, $labelUnit, $request): void {
+            $jadwalPerawatan->delete();
+            $this->logAktivitasService->catat($request->user(), 'Menghapus jadwal perawatan untuk ' . $labelUnit);
+        });
 
         return redirect()
             ->route('perawatan.jadwal.index')
             ->with('success', 'Jadwal perawatan berhasil dihapus.');
+    }
+
+    private function labelUnitAlat(JadwalPerawatan $jadwalPerawatan): string
+    {
+        $unitAlat = $jadwalPerawatan->unitAlat()->with('jenisAlat')->first();
+
+        return trim(($unitAlat?->jenisAlat?->nama ?? 'Unit alat') . ' ' . ($unitAlat?->kode_inventaris ?? '#' . $jadwalPerawatan->unit_alat_id));
     }
 
 }

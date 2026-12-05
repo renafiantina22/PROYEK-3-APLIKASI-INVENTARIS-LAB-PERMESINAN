@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateLaporanKerusakanRequest;
 use App\Models\BahanHabisPakai;
 use App\Models\LaporanKerusakan;
 use App\Models\UnitAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ use Throwable;
 
 class LaporanKerusakanController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(Request $request): View
     {
         $statusOptions = [
@@ -138,6 +141,11 @@ class LaporanKerusakanController extends Controller
                         'Dilaporkan rusak: ' . $data['deskripsi_kerusakan']
                     );
                 }
+
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    'Melaporkan kerusakan ' . $data['nama_alat_unit'] . ' dengan usulan ' . $data['tindak_lanjut']
+                );
             });
         } catch (Throwable $exception) {
             if ($fotoPath) {
@@ -176,7 +184,11 @@ class LaporanKerusakanController extends Controller
             $data['nama_alat_unit'] = trim($bahan->nama . ' ' . $bahan->kode);
         }
 
-        $laporanKerusakan->update($data);
+        $namaAlat = $data['nama_alat_unit'] ?? $laporanKerusakan->nama_alat_unit;
+        DB::transaction(function () use ($laporanKerusakan, $data, $namaAlat, $request): void {
+            $laporanKerusakan->update($data);
+            $this->logAktivitasService->catat($request->user(), 'Memperbarui laporan kerusakan ' . $namaAlat);
+        });
 
         return redirect()
             ->route('kerusakan.index')
@@ -235,7 +247,7 @@ class LaporanKerusakanController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($laporanKerusakan, $data, $fotoBaru): void {
+            DB::transaction(function () use ($laporanKerusakan, $data, $fotoBaru, $request): void {
                 $laporanTerkini = LaporanKerusakan::query()
                     ->whereKey($laporanKerusakan->getKey())
                     ->lockForUpdate()
@@ -252,6 +264,11 @@ class LaporanKerusakanController extends Controller
                     'waktu_kalab' => null,
                     'catatan_revisi' => null,
                 ]);
+
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    'Mengirim hasil pemeriksaan dan tindak lanjut kerusakan ' . $laporanTerkini->nama_alat_unit . ' untuk ditinjau Kalab'
+                );
             });
         } catch (Throwable $exception) {
             if ($fotoBaru) {

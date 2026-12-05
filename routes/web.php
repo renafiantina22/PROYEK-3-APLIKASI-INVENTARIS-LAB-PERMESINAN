@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CatatanPerawatanController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\LaporanInventarisController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
@@ -256,6 +257,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('pengguna')->name('pengguna.')
     Route::patch('/{pengguna}/status', [PenggunaController::class, 'toggleStatus'])->name('toggle-status');
     Route::delete('/{pengguna}', [PenggunaController::class, 'destroy'])->name('destroy');
 });
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('log-aktivitas')
+    ->name('log-aktivitas.')
+    ->group(function () {
+        Route::get('/', [LogAktivitasController::class, 'index'])->name('index');
+    });
 
 Route::middleware(['auth', 'role:admin'])
     ->prefix('laporan-inventaris')

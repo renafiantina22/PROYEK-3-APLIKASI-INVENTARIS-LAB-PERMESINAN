@@ -7,6 +7,7 @@ use App\Models\BahanHabisPakai;
 use App\Models\LaporanInventaris;
 use App\Models\RincianLaporan;
 use App\Models\UnitAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 class LaporanInventarisController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     private const LAPORAN_OPTIONS = [
         'Inventaris seluruh alat dan bahan laboratorium',
         'Inventaris dan kondisi alat',
@@ -58,7 +61,7 @@ class LaporanInventarisController extends Controller
         abort_unless($adminId, 403, 'Akun Admin belum memiliki data profil Admin.');
 
         $validated = $request->validated();
-        $laporan = DB::transaction(function () use ($adminId, $validated): LaporanInventaris {
+        $laporan = DB::transaction(function () use ($adminId, $validated, $request): LaporanInventaris {
             $laporan = LaporanInventaris::create([
                 'admin_id' => $adminId,
                 'nomor_dokumen' => $this->nomorDokumenBerikutnya(),
@@ -73,6 +76,10 @@ class LaporanInventarisController extends Controller
             ]);
 
             $this->buatSnapshotInventaris($laporan);
+            $this->logAktivitasService->catat(
+                $request->user(),
+                'Membuat laporan inventaris ' . $laporan->nomor_dokumen . ' untuk periode ' . $laporan->periode
+            );
 
             return $laporan;
         });
