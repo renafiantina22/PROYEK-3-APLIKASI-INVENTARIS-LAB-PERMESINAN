@@ -9,6 +9,7 @@ use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\LaporanInventarisController;
+use App\Http\Controllers\KalabLaporanInventarisExportController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
@@ -288,6 +289,13 @@ Route::middleware(['auth', 'role:admin'])
 Route::middleware(['auth', 'role:kalab'])
     ->prefix('kalab')
     ->group(function () {
+        Route::get('/laporan-inventaris/{laporanInventaris}/unduh/pdf', [KalabLaporanInventarisExportController::class, 'pdf'])
+            ->name('kalab.laporan-inventaris.pdf');
+        Route::get('/laporan-inventaris/{laporanInventaris}/unduh/excel', [KalabLaporanInventarisExportController::class, 'excel'])
+            ->name('kalab.laporan-inventaris.excel');
+        Route::get('/laporan-inventaris/{laporanInventaris}/tracking', [PersetujuanLaporanController::class, 'trackingInventaris'])
+            ->name('kalab.laporan-inventaris.tracking');
+
         Route::get('/tinjau-laporan', [PersetujuanLaporanController::class, 'index'])
             ->name('kalab.persetujuan.index');
         Route::get('/tinjau-laporan/{id}', [PersetujuanLaporanController::class, 'showInventaris'])

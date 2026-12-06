@@ -83,6 +83,17 @@ class PersetujuanLaporanController extends Controller
         return $this->show('inventaris', $id);
     }
 
+    public function trackingInventaris(LaporanInventaris $laporanInventaris): View
+    {
+        $laporanInventaris->load([
+            'admin.user',
+            'rincianLaporan.bahanHabisPakai',
+            'keputusanPersetujuan.kalab.user',
+        ]);
+
+        return view('laporan-inventaris.tracking', compact('laporanInventaris'));
+    }
+
     public function showKerusakan(int $id): View
     {
         return $this->show('kerusakan', $id);

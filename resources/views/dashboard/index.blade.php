@@ -551,7 +551,13 @@
                   <td><strong>{{ $laporan->isi_laporan }}</strong></td>
                   <td>{{ $laporan->periode }}</td>
                   <td><span class="badge badge-warn">Ditinjau Kalab</span></td>
-                  <td><a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}" class="btn btn-primary btn-sm">Tinjau</a></td>
+                  <td>
+                    <div class="table-actions">
+                      <a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}" class="btn btn-primary btn-sm">Tinjau</a>
+                      <a href="{{ route('kalab.laporan-inventaris.pdf', $laporan) }}" class="btn btn-outline btn-sm">PDF</a>
+                      <a href="{{ route('kalab.laporan-inventaris.excel', $laporan) }}" class="btn btn-outline btn-sm">Excel</a>
+                    </div>
+                  </td>
                 </tr>
               @empty
                 <tr><td colspan="5" class="inventory-empty-cell">Tidak ada laporan yang menunggu tinjauan Kalab.</td></tr>

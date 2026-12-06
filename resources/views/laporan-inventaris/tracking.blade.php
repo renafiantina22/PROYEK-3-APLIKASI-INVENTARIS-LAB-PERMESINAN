@@ -5,8 +5,8 @@
 
 @section('header_actions')
   <div class="table-actions">
-    <a href="{{ route('laporan-inventaris.show', $laporanInventaris) }}" class="btn btn-outline">Kembali ke detail</a>
-    <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-outline">Daftar laporan</a>
+    <a href="{{ auth()->user()?->hasRole('kalab') ? route('kalab.persetujuan.show', $laporanInventaris->getKey()) : route('laporan-inventaris.show', $laporanInventaris) }}" class="btn btn-outline">Kembali ke detail</a>
+    <a href="{{ auth()->user()?->hasRole('kalab') ? route('kalab.riwayat.index') : route('laporan-inventaris.index') }}" class="btn btn-outline">{{ auth()->user()?->hasRole('kalab') ? 'Riwayat persetujuan' : 'Daftar laporan' }}</a>
   </div>
 @endsection
 
