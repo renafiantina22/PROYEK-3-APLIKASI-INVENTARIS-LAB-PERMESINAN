@@ -65,15 +65,47 @@ class AlatController extends Controller
 
     public function create(Request $request): View
     {
+        $fromLokasi = $request->query('from') === 'lokasi';
+        $areaId = $request->integer('area_id') ?: null;
+        $lemariId = $request->integer('lemari_id') ?: null;
+        $rakId = $request->integer('rak_id') ?: null;
+
+        $lockedRak = $fromLokasi && $rakId ? RakPenyimpanan::with('lemari.area')->find($rakId) : null;
+        if ($lockedRak) {
+            $lemariId = $lockedRak->lemari_id;
+            $areaId = $lockedRak->lemari?->area_id;
+        }
+
+        $lockedLemari = $fromLokasi && $lemariId ? LemariPenyimpanan::with('area')->find($lemariId) : null;
+        if ($lockedLemari) {
+            $areaId = $lockedLemari->area_id;
+        }
+
+        $lockedArea = $fromLokasi && $areaId ? AreaPenyimpanan::find($areaId) : null;
+
         return view('alat.create', array_merge($this->formDependencies(), [
-            'defaultAreaId' => $request->integer('area_id') ?: null,
-            'defaultLemariId' => $request->integer('lemari_id') ?: null,
-            'defaultRakId' => $request->integer('rak_id') ?: null,
+            'defaultAreaId' => $areaId,
+            'defaultLemariId' => $lemariId,
+            'defaultRakId' => $rakId,
+            'defaultJenisAlatId' => $request->integer('jenis_alat_id') ?: null,
+            'fromLokasi' => $fromLokasi,
+            'lockedArea' => $lockedArea,
+            'lockedLemari' => $lockedLemari,
+            'lockedRak' => $lockedRak,
         ]));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $fromLokasi = $request->input('from') === 'lokasi';
+        if ($fromLokasi && $request->filled('locked_area_id')) {
+            $request->merge([
+                'area_id' => $request->input('locked_area_id'),
+                'lemari_id' => $request->input('locked_lemari_id') ?: null,
+                'rak_id' => $request->input('locked_rak_id') ?: null,
+            ]);
+        }
+
         $validated = $request->validate(UnitAlat::creationRules());
 
         $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
@@ -84,7 +116,8 @@ class AlatController extends Controller
         );
 
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
-        $status = $validated['status'] ?? ($validated['kondisi'] === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
+        $kondisi = $validated['kondisi'] ?? 'Baik';
+        $status = $validated['status'] ?? ($kondisi === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
@@ -93,18 +126,27 @@ class AlatController extends Controller
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
-            'kondisi' => $validated['kondisi'],
+            'kondisi' => $kondisi,
             'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());
 
+        $lokasiParams = array_filter([
+            'area_id' => $areaId,
+            'lemari_id' => $lemariId,
+            'rak_id' => $rakId,
+        ]);
+
         if ($request->input('action') === 'more') {
-            return redirect()->route('alat.create', array_filter([
-                'area_id' => $areaId,
-                'lemari_id' => $lemariId,
-                'rak_id' => $rakId,
-            ]))->with('success', "Unit alat {$unit->kode_inventaris} berhasil disimpan. Silakan tambah unit berikutnya.");
+            return redirect()->route('alat.create', array_merge($lokasiParams, array_filter([
+                'from' => $fromLokasi ? 'lokasi' : null,
+            ])))->with('success', "Unit alat {$unit->kode_inventaris} berhasil disimpan. Silakan tambah unit berikutnya.");
+        }
+
+        if ($fromLokasi) {
+            return redirect()->route('lokasi.index', $lokasiParams)
+                ->with('success', "Unit alat {$unit->kode_inventaris} berhasil disimpan ke lokasi.");
         }
 
         return redirect()->route('alat.index')
@@ -257,6 +299,7 @@ class AlatController extends Controller
             'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
             'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
             'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
+            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
         ];
     }
 }

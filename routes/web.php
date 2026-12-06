@@ -58,6 +58,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('lokasi')->name('lokasi.')->gr
 Route::middleware(['auth', 'role:admin'])->prefix('jenis-alat')->name('jenis-alat.')->group(function () {
     Route::get('/', [JenisAlatController::class, 'index'])->name('index');
     Route::post('/', [JenisAlatController::class, 'store'])->name('store');
+    Route::get('/{jenisAlat}', [JenisAlatController::class, 'show'])->name('show');
     Route::get('/{jenisAlat}/edit', [JenisAlatController::class, 'edit'])->name('edit');
     Route::put('/{jenisAlat}', [JenisAlatController::class, 'update'])->name('update');
     Route::delete('/{jenisAlat}', [JenisAlatController::class, 'destroy'])->name('destroy');

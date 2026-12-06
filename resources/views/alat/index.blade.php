@@ -3,6 +3,13 @@
 @section('title', $readOnly ? 'Daftar Alat (Lihat)' : 'Daftar Alat')
 @section('page_title', $readOnly ? 'Daftar Alat (Lihat)' : 'Daftar Alat')
 
+@if (! $readOnly)
+@section('header_actions')
+  <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
+  <a href="{{ route('alat.create') }}" class="btn btn-primary btn-sm">+ Tambah Unit Alat</a>
+@endsection
+@endif
+
 @section('content')
   <div class="stack-16 inventory-page">
     <section class="card">
@@ -64,6 +71,7 @@
               <th>Lokasi</th>
               <th>Kondisi</th>
               <th>Status</th>
+              <th>Detail</th>
             </tr>
           </thead>
           <tbody>
@@ -99,10 +107,13 @@
                 <td>
                   <span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span>
                 </td>
+                <td>
+                  <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
+                </td>
               </tr>
             @empty
               <tr>
-                <td colspan="6" class="inventory-empty-cell">
+                <td colspan="7" class="inventory-empty-cell">
                   @if ($query !== '' || $kategori !== 'Semua' || $areaId !== 'Semua' || $status !== 'Semua')
                     Tidak ada unit alat yang cocok dengan filter.
                   @else

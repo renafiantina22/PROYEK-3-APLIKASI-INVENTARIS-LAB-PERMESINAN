@@ -35,7 +35,7 @@
         <svg class="explorer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
         <span>Rak</span>
       </a>
-      <a href="{{ route('lokasi.index', array_merge($baseParams, ['tambah' => 'alat'])) }}" class="win-new-item" role="menuitem">
+      <a href="{{ route('alat.create', array_merge($baseParams, ['from' => 'lokasi'])) }}" class="win-new-item" role="menuitem">
         <svg class="explorer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
         <span>Alat</span>
       </a>
@@ -55,8 +55,8 @@
       </div>
     @endif
 
-    <div class="lokasi-split {{ in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true) ? 'lokasi-split-open' : '' }}">
-      @if (in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true))
+    <div class="lokasi-split {{ in_array($tambah, ['area', 'lemari', 'rak', 'barang'], true) ? 'lokasi-split-open' : '' }}">
+      @if (in_array($tambah, ['area', 'lemari', 'rak', 'barang'], true))
         <aside class="lokasi-form-panel">
     @endif
 
@@ -177,92 +177,6 @@
           </form>
         @endif
       </section>
-    @elseif ($tambah === 'alat')
-      <section class="card">
-        <div class="inventory-card-head">
-          <h2 class="card-title">Tambah Unit Alat ke Lokasi</h2>
-          <a href="{{ route('lokasi.index', $baseParams) }}" class="btn btn-back btn-sm">Batal</a>
-        </div>
-        @if ($allAreas->isEmpty())
-          <p class="inventory-empty">Belum ada Area penyimpanan. Tambahkan Area terlebih dahulu.</p>
-        @else
-          <form method="POST" action="{{ route('lokasi.alat.store') }}" enctype="multipart/form-data" class="stack-16">
-            @csrf
-            <input type="hidden" name="return_area_id" value="{{ $selectedArea?->id }}" />
-            <input type="hidden" name="return_lemari_id" value="{{ $selectedLemari?->id }}" />
-            <input type="hidden" name="return_rak_id" value="{{ $selectedRak?->id }}" />
-            <div class="grid-2">
-              <div class="field-group">
-                <label for="alat-inv">No. inventaris resmi <span class="req-star">*</span></label>
-                <input id="alat-inv" name="kode_inventaris" class="input" value="{{ old('kode_inventaris') }}" placeholder="INV0027" required />
-              </div>
-              <div class="field-group">
-                <label for="alat-nama">Nama alat <span class="req-star">*</span></label>
-                <input id="alat-nama" name="nama_alat" class="input" value="{{ old('nama_alat') }}" placeholder="Contoh: Jangka sorong digital" required />
-              </div>
-              <div class="field-group">
-                <label for="alat-merek">Merk</label>
-                <input id="alat-merek" name="merek" class="input" value="{{ old('merek') }}" placeholder="Contoh: Mitutoyo / Krisbow" />
-              </div>
-              <div class="field-group">
-                <label for="alat-kat">Kategori <span class="req-star">*</span></label>
-                <select id="alat-kat" name="kategori" class="select" required>
-                  <option value="Alat kecil" {{ old('kategori', 'Alat kecil') === 'Alat kecil' ? 'selected' : '' }}>Alat kecil</option>
-                  <option value="Alat besar" {{ old('kategori') === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid-2">
-              <div class="field-group">
-                <label for="alat-spek">Spesifikasi <span class="req-star">*</span></label>
-                <input id="alat-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="ukuran, tipe, ketelitian" required />
-              </div>
-              <div class="field-group">
-                <label for="alat-kondisi">Kondisi <span class="req-star">*</span></label>
-                <select id="alat-kondisi" name="kondisi" class="select" required>
-                  <option value="Baik" {{ old('kondisi', 'Baik') === 'Baik' ? 'selected' : '' }}>Baik</option>
-                  <option value="Rusak" {{ old('kondisi') === 'Rusak' ? 'selected' : '' }}>Rusak</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid-3">
-              <div class="field-group">
-                <label for="loc-area">Area <span class="req-star">*</span></label>
-                <select id="loc-area" name="area_id" class="select" required>
-                  @foreach ($allAreas as $a)
-                    <option value="{{ $a->id }}" {{ (string) old('area_id', $selectedArea?->id) === (string) $a->id ? 'selected' : '' }}>{{ $a->nama }}</option>
-                  @endforeach
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="loc-lemari">Lemari / Loker (opsional)</label>
-                <select id="loc-lemari" name="lemari_id" class="select">
-                  <option value="">— Simpan langsung di Area (tanpa lemari) —</option>
-                  @foreach ($allLemaris as $lk)
-                    <option value="{{ $lk->id }}" data-area="{{ $lk->area_id }}" {{ (string) old('lemari_id', $selectedLemari?->id) === (string) $lk->id ? 'selected' : '' }}>{{ $lk->nama }}</option>
-                  @endforeach
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="loc-rak">Rak (opsional)</label>
-                <select id="loc-rak" name="rak_id" class="select">
-                  <option value="">— Tanpa sekat rak —</option>
-                  @foreach ($allRaks as $rk)
-                    <option value="{{ $rk->id }}" data-lemari="{{ $rk->lemari_id }}" {{ (string) old('rak_id', $selectedRak?->id) === (string) $rk->id ? 'selected' : '' }}>{{ $rk->nama }}</option>
-                  @endforeach
-                </select>
-              </div>
-            </div>
-            <div class="field-group">
-              <label for="alat-gambar">Foto</label>
-              <input id="alat-gambar" type="file" name="gambar" class="input" accept="image/*" />
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary btn-sm">Simpan Unit Alat</button>
-            </div>
-          </form>
-        @endif
-      </section>
     @elseif ($tambah === 'barang')
       <section class="card">
         <div class="inventory-card-head">
@@ -358,7 +272,7 @@
       </section>
     @endif
 
-    @if (in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true))
+    @if (in_array($tambah, ['area', 'lemari', 'rak', 'barang'], true))
         </aside>
     @endif
 

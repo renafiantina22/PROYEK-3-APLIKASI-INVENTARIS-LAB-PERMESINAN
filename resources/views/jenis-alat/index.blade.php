@@ -4,9 +4,6 @@
 @section('page_title', 'Master Jenis Alat')
 
 @section('header_actions')
-  @if (\Illuminate\Support\Facades\Route::has('alat.index'))
-    <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">Daftar Unit Alat</a>
-  @endif
   <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null, 'tambah' => 1])) }}" class="btn btn-primary btn-sm">+ Tambah Jenis Alat</a>
 @endsection
 
@@ -121,9 +118,12 @@
                 </td>
                 <td>{{ $item->jenis_ukur }}</td>
                 <td>{{ $item->spesifikasi ?: '-' }}</td>
-                <td><strong>{{ $item->unit_alat_count }}</strong> unit</td>
+                <td>
+                  <a href="{{ route('jenis-alat.show', $item) }}" class="explorer-crumb"><strong>{{ $item->unit_alat_count }}</strong> unit</a>
+                </td>
                 <td>
                   <div class="table-actions">
+                    <a href="{{ route('jenis-alat.show', $item) }}" class="btn btn-outline btn-sm">Lihat Unit</a>
                     <a href="{{ route('jenis-alat.edit', $item) }}" class="btn btn-outline btn-sm">Edit</a>
                     <form method="POST" action="{{ route('jenis-alat.destroy', $item) }}" onsubmit="return confirm('Hapus jenis alat ini?');">
                       @csrf

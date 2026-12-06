@@ -64,14 +64,31 @@ class JenisAlatController extends Controller
             ->with('success', "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.");
     }
 
+    public function show(JenisAlat $jenisAlat): View
+    {
+        $this->loadUnitAlat($jenisAlat);
+
+        return view('jenis-alat.show', [
+            'jenisAlat' => $jenisAlat,
+        ]);
+    }
+
     public function edit(JenisAlat $jenisAlat): View
     {
-        $jenisAlat->loadCount('unitAlat');
+        $this->loadUnitAlat($jenisAlat);
 
         return view('jenis-alat.edit', [
             'jenisAlat' => $jenisAlat,
             'kategoriOptions' => self::KATEGORI_OPTIONS,
             'jenisUkurOptions' => self::JENIS_UKUR_OPTIONS,
+        ]);
+    }
+
+    private function loadUnitAlat(JenisAlat $jenisAlat): void
+    {
+        $jenisAlat->loadCount('unitAlat');
+        $jenisAlat->load([
+            'unitAlat' => fn ($q) => $q->with(['area', 'lemari', 'rak'])->orderBy('kode_inventaris'),
         ]);
     }
 
