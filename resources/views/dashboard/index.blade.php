@@ -128,13 +128,6 @@
                 'href' => route('alat.index', ['status' => 'Tersedia']),
             ],
             [
-                'label' => 'Unit Sedang Dipinjam',
-                'value' => $unitStats['dipinjam'],
-                'hint' => $peminjamanStats['aktif'] . ' peminjaman aktif',
-                'accent' => 'stat-accent-violet',
-                'href' => route('alat.index', ['status' => 'Dipinjam']),
-            ],
-            [
                 'label' => 'Alat Rusak / Tdk Tersedia',
                 'value' => $alatBermasalahCount,
                 'hint' => $unitStats['rusak'] . ' kondisi rusak',
@@ -154,13 +147,6 @@
                 'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
                 'accent' => 'stat-accent-orange',
                 'href' => route('bahan.index', ['status' => 'Stok menipis']),
-            ],
-            [
-                'label' => 'Perawatan Mendesak',
-                'value' => $perawatanStats['jatuhTempo'],
-                'hint' => $perawatanStats['terjadwal'] . ' jadwal rutin terjadwal',
-                'accent' => 'stat-accent-blue',
-                'href' => null,
             ],
             [
                 'label' => 'Laporan Kerusakan Aktif',
