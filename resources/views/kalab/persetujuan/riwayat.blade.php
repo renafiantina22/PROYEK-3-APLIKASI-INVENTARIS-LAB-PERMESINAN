@@ -18,7 +18,17 @@
                   <td><strong>{{ $laporan->nomor_dokumen }}</strong></td><td>{{ $laporan->isi_laporan }}</td><td>{{ $laporan->kategori_periode }} · {{ $laporan->periode }}</td>
                   <td><span class="badge {{ $keputusan->keputusan === 'Disetujui' ? 'badge-ok' : 'badge-danger' }}">{{ $keputusan->keputusan }}</span></td>
                   <td>{{ $keputusan->waktu?->format('d/m/Y H:i') ?? '—' }}@if ($keputusan->catatan_revisi) · {{ $keputusan->catatan_revisi }}@endif</td>
-                  <td><a class="btn btn-outline btn-sm" href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}">Lihat Detail</a></td>
+                  <td>
+                    <details class="report-actions-dropdown">
+                      <summary class="btn btn-outline btn-sm">Pilih Aksi <span aria-hidden="true">▾</span></summary>
+                      <div class="report-actions-menu">
+                        <a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}">Lihat Detail</a>
+                        <a href="{{ route('kalab.laporan-inventaris.tracking', $laporan) }}">Tracking Alur</a>
+                        <a href="{{ route('kalab.laporan-inventaris.pdf', $laporan) }}">Unduh PDF</a>
+                        <a href="{{ route('kalab.laporan-inventaris.excel', $laporan) }}">Unduh Excel</a>
+                      </div>
+                    </details>
+                  </td>
                 </tr>
               @endif
             @empty

@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Kalab;
+use App\Models\LogAktivitas;
 use App\Models\Peminjam;
 use App\Models\PeranPengguna;
 use App\Models\PlpTeknisi;
 use App\Models\User;
+use App\Services\LogAktivitasService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +20,8 @@ use Illuminate\View\View;
 
 class PenggunaController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     private const ROLE_OPTIONS = [
         'admin' => 'Admin',
         'plp_teknisi' => 'PLP / Teknisi',
@@ -56,6 +60,7 @@ class PenggunaController extends Controller
 
         return view('pengguna.index', [
             'users' => $users,
+            'logAktivitasTerbaru' => LogAktivitas::query()->latest('waktu')->limit(5)->get(),
             'tab' => $tab,
             'query' => $query,
             'status' => $status,
@@ -94,7 +99,7 @@ class PenggunaController extends Controller
 
         $validated = $request->validate($rules);
 
-        $user = DB::transaction(function () use ($validated) {
+        $user = DB::transaction(function () use ($validated, $request) {
             $peranId = PeranPengguna::where('kode', $validated['tipe_akun'])->value('id');
 
             $created = User::create([
@@ -108,6 +113,10 @@ class PenggunaController extends Controller
             ]);
 
             $this->syncSpecialization($created, $validated);
+            $this->logAktivitasService->catat(
+                $request->user(),
+                'Menambahkan akun ' . $created->username . ' dengan peran ' . $created->tipe_akun
+            );
 
             return $created;
         });
@@ -164,7 +173,7 @@ class PenggunaController extends Controller
         $validated = $request->validate($rules);
 
         try {
-            DB::transaction(function () use ($pengguna, $validated) {
+            DB::transaction(function () use ($pengguna, $validated, $request) {
                 $peranId = PeranPengguna::where('kode', $validated['tipe_akun'])->value('id');
 
                 $payload = [
@@ -182,6 +191,10 @@ class PenggunaController extends Controller
 
                 $pengguna->update($payload);
                 $this->syncSpecialization($pengguna, $validated);
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    'Memperbarui data akun ' . $pengguna->username . ' dengan peran ' . $pengguna->tipe_akun
+                );
             });
         } catch (QueryException) {
             return redirect()->back()
@@ -193,21 +206,27 @@ class PenggunaController extends Controller
             ->with('success', "Data pengguna {$pengguna->name} berhasil diperbarui.");
     }
 
-    public function toggleStatus(User $pengguna): RedirectResponse
+    public function toggleStatus(Request $request, User $pengguna): RedirectResponse
     {
         if ($pengguna->id === Auth::id()) {
             return redirect()->route('pengguna.index')
                 ->with('error', 'Akun yang sedang digunakan tidak dapat dinonaktifkan.');
         }
 
-        $pengguna->status = $pengguna->status === 'Aktif' ? 'Nonaktif' : 'Aktif';
-        $pengguna->save();
+        DB::transaction(function () use ($pengguna, $request): void {
+            $pengguna->status = $pengguna->status === 'Aktif' ? 'Nonaktif' : 'Aktif';
+            $pengguna->save();
+            $this->logAktivitasService->catat(
+                $request->user(),
+                'Mengubah status akun ' . $pengguna->username . ' menjadi ' . $pengguna->status
+            );
+        });
 
         return redirect()->route('pengguna.index')
             ->with('success', "Status akun {$pengguna->name} diubah menjadi {$pengguna->status}.");
     }
 
-    public function destroy(User $pengguna): RedirectResponse
+    public function destroy(Request $request, User $pengguna): RedirectResponse
     {
         if ($pengguna->id === Auth::id()) {
             return redirect()->route('pengguna.index')
@@ -217,7 +236,13 @@ class PenggunaController extends Controller
         $nama = $pengguna->name;
 
         try {
-            $pengguna->delete();
+            DB::transaction(function () use ($pengguna, $nama, $request): void {
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    'Menghapus akun ' . $pengguna->username . ' (' . $nama . ')'
+                );
+                $pengguna->delete();
+            });
         } catch (QueryException) {
             return redirect()->route('pengguna.index')
                 ->with('error', 'Akun pengguna tidak dapat dihapus karena masih memiliki riwayat laporan atau transaksi terkait.');

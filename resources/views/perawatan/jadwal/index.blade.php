@@ -4,7 +4,6 @@
 @section('page_title', 'Perawatan')
 
 @section('header_actions')
-  <span class="meta-note">PLP / Teknisi · Lab Permesinan</span>
   <a href="{{ route('perawatan.jadwal.create') }}" class="btn btn-outline">+ Buat jadwal</a>
   <a href="{{ route('perawatan.catatan.create') }}" class="btn btn-primary">+ Catat Perawatan</a>
 @endsection

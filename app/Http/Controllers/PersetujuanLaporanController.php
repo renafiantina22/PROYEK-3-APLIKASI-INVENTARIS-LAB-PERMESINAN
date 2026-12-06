@@ -8,6 +8,7 @@ use App\Models\KeputusanPersetujuan;
 use App\Models\LaporanInventaris;
 use App\Models\LaporanKerusakan;
 use App\Models\RincianLaporan;
+use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class PersetujuanLaporanController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(): View
     {
         $laporanInventaris = LaporanInventaris::query()
@@ -80,6 +83,17 @@ class PersetujuanLaporanController extends Controller
         return $this->show('inventaris', $id);
     }
 
+    public function trackingInventaris(LaporanInventaris $laporanInventaris): View
+    {
+        $laporanInventaris->load([
+            'admin.user',
+            'rincianLaporan.bahanHabisPakai',
+            'keputusanPersetujuan.kalab.user',
+        ]);
+
+        return view('laporan-inventaris.tracking', compact('laporanInventaris'));
+    }
+
     public function showKerusakan(int $id): View
     {
         return $this->show('kerusakan', $id);
@@ -98,14 +112,19 @@ class PersetujuanLaporanController extends Controller
         $rincian = $laporan->rincianLaporan()
             ->where('kategori_salinan', 'not like', 'Bahan habis pakai%')
             ->findOrFail($rincianId);
+        $namaItem = $rincian->nama_item_salinan;
         $rincian->update($request->validated());
+        $this->logAktivitasService->catat(
+            $request->user(),
+            'Meninjau item ' . $namaItem . ' pada laporan ' . $laporan->nomor_dokumen . ': ' . $request->validated('tinjauan_kalab')
+        );
 
         return redirect()
             ->route('kalab.persetujuan.show', $laporan->getKey())
             ->with('success', 'Hasil tinjauan item berhasil disimpan.');
     }
 
-    public function approveAllItems(int $laporanId): RedirectResponse
+    public function approveAllItems(Request $request, int $laporanId): RedirectResponse
     {
         $laporan = LaporanInventaris::query()
             ->where('status_laporan', 'Ditinjau Kalab')
@@ -122,6 +141,10 @@ class PersetujuanLaporanController extends Controller
         $laporan->rincianLaporan()
             ->where('kategori_salinan', 'not like', 'Bahan habis pakai%')
             ->update(['tinjauan_kalab' => 'Disetujui']);
+        $this->logAktivitasService->catat(
+            $request->user(),
+            'Menyetujui seluruh item alat pada laporan ' . $laporan->nomor_dokumen
+        );
 
         return redirect()
             ->route('kalab.persetujuan.show', $laporan->getKey())
@@ -139,7 +162,7 @@ class PersetujuanLaporanController extends Controller
             ? trim((string) $validated['catatan_revisi'])
             : null;
 
-        DB::transaction(function () use ($jenis, $id, $kalabId, $keputusan, $catatanRevisi): void {
+        DB::transaction(function () use ($jenis, $id, $kalabId, $keputusan, $catatanRevisi, $request): void {
             $laporan = $this->findLaporan($jenis, $id, lock: true);
             $isPending = $jenis === 'inventaris'
                 ? $laporan->status_laporan === 'Ditinjau Kalab' && $laporan->status_kalab === 'Belum Ditinjau'
@@ -190,6 +213,12 @@ class PersetujuanLaporanController extends Controller
                 'waktu' => now(),
                 'catatan_revisi' => $catatanRevisi,
             ]);
+
+            $labelLaporan = $jenis === 'inventaris'
+                ? $laporan->nomor_dokumen
+                : 'kerusakan ' . $laporan->nama_alat_unit;
+            $aksi = $keputusan === 'Disetujui' ? 'Menyetujui' : 'Meminta revisi untuk';
+            $this->logAktivitasService->catat($request->user(), $aksi . ' ' . $labelLaporan . ' sebagai Kalab');
         });
 
         return redirect()
