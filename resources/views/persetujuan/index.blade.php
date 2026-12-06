@@ -263,9 +263,10 @@
 @push('scripts')
   <script>
     (function () {
-      document.querySelectorAll('[data-toggle-card]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-toggle-card');
+      document.addEventListener('click', (e) => {
+        const cardBtn = e.target.closest('[data-toggle-card]');
+        if (cardBtn) {
+          const id = cardBtn.getAttribute('data-toggle-card');
           const card = document.querySelector('[data-approval-card="' + id + '"]');
           const body = document.querySelector('[data-card-body="' + id + '"]');
           const pill = document.querySelector('[data-card-pill="' + id + '"]');
@@ -273,25 +274,25 @@
           const willOpen = body.classList.contains('hidden');
           body.classList.toggle('hidden', !willOpen);
           card.classList.toggle('open', willOpen);
-          btn.setAttribute('aria-expanded', String(willOpen));
+          cardBtn.setAttribute('aria-expanded', String(willOpen));
           if (pill) pill.textContent = willOpen ? 'Tutup' : 'Detail';
-        });
-      });
+          return;
+        }
 
-      document.querySelectorAll('[data-toggle-edit-item]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const itemId = btn.getAttribute('data-toggle-edit-item');
+        const editBtn = e.target.closest('[data-toggle-edit-item]');
+        if (editBtn) {
+          const itemId = editBtn.getAttribute('data-toggle-edit-item');
           const row = document.querySelector('[data-edit-row="' + itemId + '"]');
           if (row) row.classList.toggle('hidden');
-        });
-      });
+          return;
+        }
 
-      document.querySelectorAll('[data-toggle-reject]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-toggle-reject');
+        const rejectBtn = e.target.closest('[data-toggle-reject]');
+        if (rejectBtn) {
+          const id = rejectBtn.getAttribute('data-toggle-reject');
           const form = document.querySelector('[data-reject-form="' + id + '"]');
           if (form) form.classList.toggle('hidden');
-        });
+        }
       });
     })();
   </script>

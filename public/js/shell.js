@@ -227,4 +227,157 @@
       setTimeout(() => toastEl.remove(), 220);
     }, delay);
   });
+
+  const mainContent = $('#main-content');
+  if (mainContent) {
+    const getFilterForms = (root) =>
+      Array.from(root.querySelectorAll('form[method="GET"], form[method="get"]')).filter(
+        (f) => !f.hasAttribute('data-no-auto-submit')
+      );
+
+    const hideSubmitControls = (root) => {
+      getFilterForms(root).forEach((form) => {
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+          btn.classList.add('hidden');
+          const parent = btn.parentElement;
+          if (parent && parent !== form) {
+            const hasVisibleSibling = Array.from(parent.children).some(
+              (ch) => !ch.classList.contains('hidden')
+            );
+            parent.classList.toggle('hidden', !hasVisibleSibling);
+          }
+        });
+      });
+    };
+
+    const syncFormResetLink = (liveForm, freshForm) => {
+      if (!freshForm) return;
+      const freshReset = freshForm.querySelector('a.btn');
+      const liveReset = liveForm.querySelector('a.btn');
+
+      if (freshReset && !liveReset) {
+        const submitBtn = liveForm.querySelector('button[type="submit"], input[type="submit"]');
+        const cloned = document.importNode(freshReset, true);
+        if (submitBtn && submitBtn.parentElement) {
+          submitBtn.parentElement.insertBefore(cloned, submitBtn.nextSibling);
+        } else {
+          liveForm.appendChild(cloned);
+        }
+      } else if (!freshReset && liveReset) {
+        liveReset.remove();
+      } else if (freshReset && liveReset) {
+        liveReset.setAttribute('href', freshReset.getAttribute('href') || '#');
+      }
+
+      hideSubmitControls(liveForm.parentElement || mainContent);
+    };
+
+    const patchChildrenKeeping = (oldParent, newParent, keepNode) => {
+      if (oldParent === keepNode) return;
+      const oldChildren = Array.from(oldParent.children);
+      const keepChild = oldChildren.find((ch) => ch === keepNode || ch.contains(keepNode));
+      if (!keepChild) {
+        oldParent.innerHTML = newParent.innerHTML;
+        return;
+      }
+
+      const keepIdx = oldChildren.indexOf(keepChild);
+      const newChildren = Array.from(newParent.children);
+      let newKeepChild = newChildren[keepIdx];
+      if (!newKeepChild || newKeepChild.tagName !== keepChild.tagName) {
+        newKeepChild = newChildren.find((ch) => ch.tagName === keepChild.tagName);
+      }
+      if (!newKeepChild) {
+        oldParent.innerHTML = newParent.innerHTML;
+        return;
+      }
+      const newKeepIdx = newChildren.indexOf(newKeepChild);
+
+      for (let i = 0; i < keepIdx; i++) oldChildren[i].remove();
+      for (let i = keepIdx + 1; i < oldChildren.length; i++) oldChildren[i].remove();
+
+      for (let i = 0; i < newKeepIdx; i++) {
+        oldParent.insertBefore(document.importNode(newChildren[i], true), keepChild);
+      }
+      for (let i = newKeepIdx + 1; i < newChildren.length; i++) {
+        oldParent.appendChild(document.importNode(newChildren[i], true));
+      }
+
+      if (keepChild !== keepNode) {
+        patchChildrenKeeping(keepChild, newKeepChild, keepNode);
+      }
+    };
+
+    let filterController = null;
+
+    const runLiveFilter = async (form) => {
+      const action = form.getAttribute('action') || window.location.pathname;
+      const targetUrl = new URL(action, window.location.origin);
+      targetUrl.search = new URLSearchParams(new FormData(form)).toString();
+
+      if (filterController) filterController.abort();
+      filterController = new AbortController();
+
+      try {
+        const res = await fetch(targetUrl.toString(), {
+          signal: filterController.signal,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!res.ok) {
+          window.location.assign(targetUrl.toString());
+          return;
+        }
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const newMain = doc.getElementById('main-content');
+        if (!newMain) {
+          window.location.assign(targetUrl.toString());
+          return;
+        }
+
+        const liveForms = getFilterForms(mainContent);
+        const formIdx = liveForms.indexOf(form);
+        const newForms = getFilterForms(newMain);
+        const newForm = formIdx >= 0 ? newForms[formIdx] : null;
+
+        hideSubmitControls(newMain);
+        syncFormResetLink(form, newForm);
+        patchChildrenKeeping(mainContent, newMain, form);
+        window.history.replaceState(null, '', targetUrl.toString());
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        form.submit();
+      }
+    };
+
+    hideSubmitControls(mainContent);
+
+    mainContent.addEventListener('input', (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      const form = target.closest('form[method="GET"], form[method="get"]');
+      if (!form || form.hasAttribute('data-no-auto-submit')) return;
+      if (target.matches('select, input[type="date"], input[type="checkbox"], input[type="radio"]')) return;
+
+      runLiveFilter(form);
+    });
+
+    mainContent.addEventListener('change', (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      const form = target.closest('form[method="GET"], form[method="get"]');
+      if (!form || form.hasAttribute('data-no-auto-submit')) return;
+      if (!target.matches('select, input[type="date"], input[type="checkbox"], input[type="radio"]')) return;
+
+      runLiveFilter(form);
+    });
+
+    mainContent.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (!form.matches('form[method="GET"], form[method="get"]') || form.hasAttribute('data-no-auto-submit')) return;
+      e.preventDefault();
+      runLiveFilter(form);
+    });
+  }
 })();

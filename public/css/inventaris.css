@@ -4112,6 +4112,10 @@ header.pm-top {
   gap: 1rem;
 }
 
+.dash-kpi-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 1023px) {
   .dash-kpi-row .stat-card {
     padding: 1rem;

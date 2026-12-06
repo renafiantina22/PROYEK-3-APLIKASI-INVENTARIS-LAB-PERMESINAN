@@ -147,12 +147,12 @@
 @push('scripts')
   <script>
     (function () {
-      document.querySelectorAll('[data-toggle-rw]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-toggle-rw');
-          const row = document.querySelector('[data-rw-detail="' + id + '"]');
-          if (row) row.classList.toggle('hidden');
-        });
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-rw]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-toggle-rw');
+        const row = document.querySelector('[data-rw-detail="' + id + '"]');
+        if (row) row.classList.toggle('hidden');
       });
     })();
   </script>

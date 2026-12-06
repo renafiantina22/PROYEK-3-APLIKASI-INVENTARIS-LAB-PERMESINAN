@@ -138,7 +138,7 @@
                 'label' => 'Total Barang Habis Pakai',
                 'value' => $bahanStats['total'],
                 'hint' => $bahanStats['tersedia'] . ' barang stok tersedia',
-                'accent' => 'stat-accent-green',
+                'accent' => 'stat-accent-violet',
                 'href' => route('bahan.index'),
             ],
             [
@@ -186,7 +186,7 @@
       </div>
     </div>
 
-    <div class="dash-kpi-row">
+    <div class="dash-kpi-row {{ $isAdmin ? 'dash-kpi-row-3' : '' }}">
       @foreach ($statCards as $card)
         @if ($card['href'])
           <a href="{{ $card['href'] }}" class="stat-card stat-card-interactive stat-card-link {{ $card['accent'] }}">

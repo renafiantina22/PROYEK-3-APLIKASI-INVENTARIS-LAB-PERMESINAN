@@ -238,18 +238,18 @@
 @push('scripts')
   <script>
     (function () {
-      document.querySelectorAll('[data-toggle-ret]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-toggle-ret');
-          const card = document.querySelector('[data-ret-card="' + id + '"]');
-          const body = document.querySelector('[data-ret-body="' + id + '"]');
-          const pill = document.querySelector('[data-ret-pill="' + id + '"]');
-          if (!card || !body) return;
-          const willOpen = body.classList.contains('hidden');
-          body.classList.toggle('hidden', !willOpen);
-          card.classList.toggle('open', willOpen);
-          if (pill) pill.textContent = willOpen ? 'Tutup' : 'Proses';
-        });
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-ret]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-toggle-ret');
+        const card = document.querySelector('[data-ret-card="' + id + '"]');
+        const body = document.querySelector('[data-ret-body="' + id + '"]');
+        const pill = document.querySelector('[data-ret-pill="' + id + '"]');
+        if (!card || !body) return;
+        const willOpen = body.classList.contains('hidden');
+        body.classList.toggle('hidden', !willOpen);
+        card.classList.toggle('open', willOpen);
+        if (pill) pill.textContent = willOpen ? 'Tutup' : 'Proses';
       });
 
       const refreshSummary = (loanId) => {
@@ -278,11 +278,11 @@
         }
       };
 
-      document.querySelectorAll('[data-ret-unit-cond], [data-ret-bahan-cond]').forEach((sel) => {
-        sel.addEventListener('change', () => {
-          const loanId = sel.getAttribute('data-ret-unit-cond') || sel.getAttribute('data-ret-bahan-cond');
-          if (loanId) refreshSummary(loanId);
-        });
+      document.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-ret-unit-cond], [data-ret-bahan-cond]');
+        if (!sel) return;
+        const loanId = sel.getAttribute('data-ret-unit-cond') || sel.getAttribute('data-ret-bahan-cond');
+        if (loanId) refreshSummary(loanId);
       });
     })();
   </script>
