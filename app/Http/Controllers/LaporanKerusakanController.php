@@ -23,6 +23,7 @@ class LaporanKerusakanController extends Controller
             'Dilaporkan',
             'Ditinjau Kalab',
             'Disetujui Kalab',
+            'Ditolak Kalab',
             'Selesai',
         ];
         $statusFilter = (string) $request->query('status', 'Semua');
@@ -40,6 +41,8 @@ class LaporanKerusakanController extends Controller
             'bahanHabisPakai.lemari',
             'bahanHabisPakai.rak',
             'plpTeknisi.user',
+            'rincianPengembalian.pengembalian.peminjaman',
+            'rincianPengembalian.rincianPeminjaman',
         ];
 
         $query = LaporanKerusakan::with($relations)->latest();

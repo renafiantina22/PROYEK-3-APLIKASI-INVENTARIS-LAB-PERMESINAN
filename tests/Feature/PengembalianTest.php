@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AreaPenyimpanan;
 use App\Models\BahanHabisPakai;
 use App\Models\JenisAlat;
+use App\Models\LaporanKerusakan;
 use App\Models\Peminjam;
 use App\Models\Peminjaman;
 use App\Models\PeranPengguna;
@@ -221,13 +222,37 @@ class PengembalianTest extends TestCase
         $this->assertSame('Tidak tersedia', $unit2->status);
         $this->assertDatabaseHas('laporan_kerusakan', [
             'unit_alat_id' => $unit1->id,
+            'rincian_pengembalian_id' => $peminjaman->pengembalian->rincian()->where('serah_unit_id', $serah1->id)->value('id'),
             'ditemukan_saat' => 'Pengembalian',
             'status' => 'Dilaporkan',
         ]);
         $this->assertDatabaseHas('laporan_kerusakan', [
             'bahan_habis_pakai_id' => $bahanPakaiUlang->id,
+            'rincian_pengembalian_id' => $peminjaman->pengembalian->rincian()->where('rincian_peminjaman_id', $rBahanUlang->id)->value('id'),
             'ditemukan_saat' => 'Pengembalian',
             'status' => 'Dilaporkan',
         ]);
+
+        $laporanKerusakan = LaporanKerusakan::where('unit_alat_id', $unit1->id)->firstOrFail();
+        $this->assertSame(
+            $peminjaman->id,
+            $laporanKerusakan->rincianPengembalian->pengembalian->peminjaman->id
+        );
+        $laporanBahanRusak = LaporanKerusakan::where('bahan_habis_pakai_id', $bahanPakaiUlang->id)->firstOrFail();
+        $this->assertSame(
+            $peminjaman->id,
+            $laporanBahanRusak->rincianPengembalian->pengembalian->peminjaman->id
+        );
+
+        $this->actingAs($plp)
+            ->get(route('kerusakan.index', ['detail' => $laporanKerusakan->getKey()]))
+            ->assertOk()
+            ->assertSee($peminjaman->kode_peminjaman);
+
+        $this->actingAs($plp)
+            ->get(route('kerusakan.index', ['tracking' => $laporanKerusakan->getKey()]))
+            ->assertOk()
+            ->assertSee('No. Peminjaman Sumber')
+            ->assertSee($peminjaman->kode_peminjaman);
     }
 }

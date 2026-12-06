@@ -94,4 +94,9 @@ class BahanHabisPakai extends Model
     {
         return $this->hasMany(LaporanKerusakan::class, 'bahan_habis_pakai_id');
     }
+
+    public function rincianLaporan(): HasMany
+    {
+        return $this->hasMany(RincianLaporan::class, 'bahan_habis_pakai_id');
+    }
 }

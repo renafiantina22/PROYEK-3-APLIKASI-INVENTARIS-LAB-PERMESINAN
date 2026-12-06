@@ -7,12 +7,14 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CatatanPerawatanController;
 use App\Http\Controllers\JenisAlatController;
 use App\Http\Controllers\LokasiController;
+use App\Http\Controllers\LaporanInventarisController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
 use App\Http\Controllers\PengembalianController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PersetujuanPeminjamanController;
+use App\Http\Controllers\PersetujuanLaporanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JadwalPerawatanController;
@@ -255,3 +257,55 @@ Route::middleware(['auth', 'role:admin'])->prefix('pengguna')->name('pengguna.')
     Route::patch('/{pengguna}/status', [PenggunaController::class, 'toggleStatus'])->name('toggle-status');
     Route::delete('/{pengguna}', [PenggunaController::class, 'destroy'])->name('destroy');
 });
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('laporan-inventaris')
+    ->name('laporan-inventaris.')
+    ->group(function () {
+        Route::get('/', [LaporanInventarisController::class, 'index'])
+            ->name('index');
+
+        Route::get('/create', [LaporanInventarisController::class, 'create'])
+            ->name('create');
+
+        Route::post('/', [LaporanInventarisController::class, 'store'])
+            ->name('store');
+
+        Route::get('/{laporanInventaris}/tracking', [LaporanInventarisController::class, 'tracking'])
+            ->name('tracking');
+
+        Route::get('/{laporanInventaris}', [LaporanInventarisController::class, 'show'])
+            ->name('show');
+    });
+
+Route::middleware(['auth', 'role:kalab'])
+    ->prefix('kalab')
+    ->group(function () {
+        Route::get('/tinjau-laporan', [PersetujuanLaporanController::class, 'index'])
+            ->name('kalab.persetujuan.index');
+        Route::get('/tinjau-laporan/{id}', [PersetujuanLaporanController::class, 'showInventaris'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.show');
+        Route::post('/tinjau-laporan/{id}/items/{rincianId}/review', [PersetujuanLaporanController::class, 'reviewItem'])
+            ->whereNumber('id')
+            ->whereNumber('rincianId')
+            ->name('kalab.persetujuan.item-review');
+        Route::post('/tinjau-laporan/{id}/items/approve-all', [PersetujuanLaporanController::class, 'approveAllItems'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.approve-all');
+        Route::post('/tinjau-laporan/{id}/decide', [PersetujuanLaporanController::class, 'decideInventaris'])
+            ->whereNumber('id')
+            ->name('kalab.persetujuan.decide');
+
+        Route::get('/tinjau-kerusakan', [PersetujuanLaporanController::class, 'damageQueue'])
+            ->name('kalab.kerusakan.index');
+        Route::get('/tinjau-kerusakan/{id}', [PersetujuanLaporanController::class, 'showKerusakan'])
+            ->whereNumber('id')
+            ->name('kalab.kerusakan.show');
+        Route::post('/tinjau-kerusakan/{id}/decide', [PersetujuanLaporanController::class, 'decideKerusakan'])
+            ->whereNumber('id')
+            ->name('kalab.kerusakan.decide');
+
+        Route::get('/riwayat-persetujuan', [PersetujuanLaporanController::class, 'history'])
+            ->name('kalab.riwayat.index');
+    });
