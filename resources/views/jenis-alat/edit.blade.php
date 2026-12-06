@@ -8,6 +8,7 @@
 @endsection
 
 @section('content')
+  <div class="stack-16">
   <section class="card">
     @if ($errors->any())
       <div class="inline-alert inline-alert-danger" style="margin-bottom:16px;" role="alert">
@@ -61,4 +62,7 @@
       </div>
     </form>
   </section>
+
+  @include('partials.jenis-alat-unit-table', ['jenisAlat' => $jenisAlat])
+  </div>
 @endsection

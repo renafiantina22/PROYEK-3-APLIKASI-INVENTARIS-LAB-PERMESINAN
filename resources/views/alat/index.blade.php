@@ -3,11 +3,12 @@
 @section('title', $readOnly ? 'Daftar Alat (Lihat)' : 'Daftar Alat')
 @section('page_title', $readOnly ? 'Daftar Alat (Lihat)' : 'Daftar Alat')
 
+@if (! $readOnly)
 @section('header_actions')
-  @if (! $readOnly)
-    <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
-  @endif
+  <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
+  <a href="{{ route('alat.create') }}" class="btn btn-primary btn-sm">+ Tambah Unit Alat</a>
 @endsection
+@endif
 
 @section('content')
   <div class="stack-16 inventory-page">
@@ -107,11 +108,7 @@
                   <span class="badge {{ $unit->status === 'Tersedia' ? 'badge-ok' : ($unit->status === 'Dipinjam' ? 'badge-info' : 'badge-danger') }}">{{ $unit->status }}</span>
                 </td>
                 <td>
-                  @if (\Illuminate\Support\Facades\Route::has('alat.show'))
-                    <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
-                  @else
-                    <span class="meta-note">-</span>
-                  @endif
+                  <a href="{{ route('alat.show', $unit) }}" class="btn btn-outline btn-sm">Rincian</a>
                 </td>
               </tr>
             @empty

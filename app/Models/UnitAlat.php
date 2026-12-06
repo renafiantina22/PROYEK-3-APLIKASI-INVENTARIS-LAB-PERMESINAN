@@ -87,29 +87,50 @@ class UnitAlat extends Model
         ]);
     }
 
-    public static function creationRules(bool $isNewJenis): array
+    public static function creationRules(): array
     {
-        $rules = [
-            'kode_inventaris' => ['required', 'string', 'max:30', 'unique:unit_alat,kode_inventaris'],
+        return self::unitValidationRules(null, false);
+    }
+
+    public static function updateRules(int $ignoreId): array
+    {
+        return self::unitValidationRules($ignoreId, true);
+    }
+
+    private static function unitValidationRules(?int $ignoreId = null, bool $requireKondisi = true): array
+    {
+        $uniqueKode = $ignoreId !== null
+            ? Rule::unique('unit_alat', 'kode_inventaris')->ignore($ignoreId)
+            : 'unique:unit_alat,kode_inventaris';
+
+        $needsNewJenis = Rule::requiredIf(
+            fn (): bool => in_array(request()->input('jenis_alat_id'), [null, '', '__new__'], true)
+        );
+
+        return [
+            'kode_inventaris' => ['required', 'string', 'max:30', $uniqueKode],
+            'jenis_alat_id' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value === null || $value === '' || $value === '__new__') {
+                        return;
+                    }
+                    if (! ctype_digit((string) $value) || ! JenisAlat::whereKey((int) $value)->exists()) {
+                        $fail('Jenis alat yang dipilih tidak valid.');
+                    }
+                },
+            ],
+            'nama_alat' => [$needsNewJenis, 'nullable', 'string', 'max:120'],
             'merek' => ['nullable', 'string', 'max:100'],
+            'kategori' => [$needsNewJenis, 'nullable', Rule::in(['Alat besar', 'Alat kecil'])],
+            'spesifikasi' => [$needsNewJenis, 'nullable', 'string', 'max:1000'],
             'area_id' => ['required', 'exists:area_penyimpanan,id'],
             'lemari_id' => ['nullable', 'exists:lemari_penyimpanan,id'],
             'rak_id' => ['nullable', 'exists:rak_penyimpanan,id'],
-            'kondisi' => ['required', Rule::in(['Baik', 'Rusak'])],
-            'status' => ['required', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
+            'kondisi' => [$requireKondisi ? 'required' : 'nullable', Rule::in(['Baik', 'Rusak'])],
+            'status' => ['nullable', Rule::in(['Tersedia', 'Dipinjam', 'Tidak tersedia'])],
             'catatan' => ['nullable', 'string', 'max:500'],
             'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
-
-        if ($isNewJenis) {
-            $rules['nama_jenis_baru'] = ['required', 'string', 'max:120'];
-            $rules['kategori'] = ['required', Rule::in(['Alat besar', 'Alat kecil'])];
-            $rules['jenis_ukur'] = ['required', 'string', 'max:60'];
-            $rules['spesifikasi'] = ['nullable', 'string', 'max:1000'];
-        } else {
-            $rules['jenis_alat_id'] = ['required', 'exists:jenis_alat,id'];
-        }
-
-        return $rules;
     }
 }

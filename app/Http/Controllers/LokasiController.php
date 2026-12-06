@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 class LokasiController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $query = trim((string) $request->query('q', ''));
         $tambah = $request->query('tambah');
@@ -36,6 +36,15 @@ class LokasiController extends Controller
         }
 
         $selectedArea = $areaId ? AreaPenyimpanan::find($areaId) : null;
+
+        if ($tambah === 'alat') {
+            return redirect()->route('alat.create', array_filter([
+                'area_id' => $selectedArea?->id,
+                'lemari_id' => $selectedLemari?->id,
+                'rak_id' => $selectedRak?->id,
+                'from' => 'lokasi',
+            ]));
+        }
 
         $areas = collect();
         $lemaris = collect();
@@ -162,7 +171,7 @@ class LokasiController extends Controller
 
         return view('lokasi.index', [
             'query' => $query,
-            'tambah' => in_array($tambah, ['area', 'lemari', 'rak', 'alat', 'barang'], true) ? $tambah : null,
+            'tambah' => in_array($tambah, ['area', 'lemari', 'rak', 'barang'], true) ? $tambah : null,
             'selectedArea' => $selectedArea,
             'selectedLemari' => $selectedLemari,
             'selectedRak' => $selectedRak,
@@ -249,8 +258,15 @@ class LokasiController extends Controller
 
     public function storeAlat(Request $request): RedirectResponse
     {
-        $isNewJenis = ! $request->filled('jenis_alat_id') || $request->input('jenis_alat_id') === '__new__';
-        $validated = $request->validate(UnitAlat::creationRules($isNewJenis));
+        if ($request->filled('return_area_id')) {
+            $request->merge([
+                'area_id' => $request->input('return_area_id'),
+                'lemari_id' => $request->input('return_lemari_id') ?: null,
+                'rak_id' => $request->input('return_rak_id') ?: null,
+            ]);
+        }
+
+        $validated = $request->validate(UnitAlat::creationRules());
 
         $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
@@ -260,6 +276,8 @@ class LokasiController extends Controller
         );
 
         $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
+        $kondisi = $validated['kondisi'] ?? 'Baik';
+        $status = $validated['status'] ?? ($kondisi === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
         $unit = UnitAlat::createWithHistory([
             'kode_inventaris' => $validated['kode_inventaris'],
@@ -268,8 +286,8 @@ class LokasiController extends Controller
             'area_id' => $areaId,
             'lemari_id' => $lemariId,
             'rak_id' => $rakId,
-            'kondisi' => $validated['kondisi'],
-            'status' => $validated['status'],
+            'kondisi' => $kondisi,
+            'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());

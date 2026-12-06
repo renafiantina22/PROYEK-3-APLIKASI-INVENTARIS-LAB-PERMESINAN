@@ -23,19 +23,44 @@ class JenisAlat extends Model
             return (int) $selectedId;
         }
 
-        $nama = trim((string) ($validated['nama_jenis_baru'] ?? ''));
-        $existing = self::whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])->first();
+        $nama = trim((string) ($validated['nama_alat'] ?? $validated['nama_jenis_baru'] ?? ''));
+        $kategori = (string) ($validated['kategori'] ?? 'Alat kecil');
+        $spesifikasi = trim((string) ($validated['spesifikasi'] ?? ''));
+
+        $existing = self::whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])
+            ->where('kategori', $kategori)
+            ->whereRaw("LOWER(COALESCE(spesifikasi, '')) = ?", [mb_strtolower($spesifikasi)])
+            ->first();
+
         if ($existing) {
             return $existing->id;
         }
 
+        $jenisUkur = $validated['jenis_ukur'] ?? self::inferJenisUkur($nama, $kategori);
+
         $jenis = self::create([
             'nama' => $nama,
-            'kategori' => $validated['kategori'] ?? 'Alat kecil',
-            'jenis_ukur' => $validated['jenis_ukur'] ?? 'Alat ukur',
-            'spesifikasi' => ($validated['spesifikasi'] ?? '') !== '' ? $validated['spesifikasi'] : null,
+            'kategori' => $kategori,
+            'jenis_ukur' => $jenisUkur,
+            'spesifikasi' => $spesifikasi !== '' ? $spesifikasi : null,
         ]);
 
         return $jenis->id;
+    }
+
+    private static function inferJenisUkur(string $nama, string $kategori): string
+    {
+        if ($kategori === 'Alat besar') {
+            return 'Alat besar';
+        }
+
+        $lower = mb_strtolower($nama);
+        foreach (['ukur', 'sorong', 'mikrometer', 'dial', 'gauge', 'busur', 'tachometer', 'kaliper', 'caliper', 'meter'] as $kw) {
+            if (str_contains($lower, $kw)) {
+                return 'Alat ukur';
+            }
+        }
+
+        return 'Alat tangan';
     }
 }

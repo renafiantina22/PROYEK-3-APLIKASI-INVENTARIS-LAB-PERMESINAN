@@ -45,9 +45,8 @@
 
       <div class="approval-meta-grid">
         <div><span>No. Inventaris</span><strong>{{ $unit->kode_inventaris }}</strong></div>
-        <div><span>Jenis Alat</span><strong>{{ $unit->jenisAlat?->nama ?? '-' }}</strong></div>
+        <div><span>Nama Alat</span><strong>{{ $unit->jenisAlat?->nama ?? '-' }}</strong></div>
         <div><span>Kategori</span><strong>{{ $unit->jenisAlat?->kategori ?? '-' }}</strong></div>
-        <div><span>Kelompok</span><strong>{{ $unit->jenisAlat?->jenis_ukur ?? '-' }}</strong></div>
         <div><span>Merek</span><strong>{{ $unit->merek ?: '-' }}</strong></div>
         <div><span>Spesifikasi</span><strong>{{ $unit->jenisAlat?->spesifikasi ?: '-' }}</strong></div>
         <div><span>Area Penyimpanan</span><strong>{{ $unit->area?->nama ?: '-' }}</strong></div>
@@ -69,26 +68,34 @@
           @csrf
           @method('PUT')
 
-          <div class="grid-3">
+          <div class="form-grid-4">
             <div class="field-group">
               <label for="det-kode">No. Inventaris <span class="req-star">*</span></label>
               <input id="det-kode" name="kode_inventaris" class="input" value="{{ old('kode_inventaris', $unit->kode_inventaris) }}" required />
             </div>
             <div class="field-group">
-              <label for="det-jenis">Jenis Alat <span class="req-star">*</span></label>
-              <select id="det-jenis" name="jenis_alat_id" class="select" required>
-                @foreach ($jenisAlats as $ja)
-                  <option value="{{ $ja->id }}" {{ (string) old('jenis_alat_id', $unit->jenis_alat_id) === (string) $ja->id ? 'selected' : '' }}>{{ $ja->nama }} ({{ $ja->kategori }})</option>
-                @endforeach
-              </select>
+              <label for="alat-nama">Nama Alat <span class="req-star">*</span></label>
+              <input id="alat-nama" name="nama_alat" class="input" value="{{ old('nama_alat', $unit->jenisAlat?->nama) }}" required />
             </div>
             <div class="field-group">
-              <label for="det-merek">Merek</label>
+              <label for="det-merek">Merk</label>
               <input id="det-merek" name="merek" class="input" value="{{ old('merek', $unit->merek) }}" placeholder="Contoh: Mitutoyo / Krisbow" />
             </div>
-          </div>
-
-          <div class="grid-3">
+            <div class="field-group">
+              <label for="alat-kat">Kategori <span class="req-star">*</span></label>
+              <select id="alat-kat" name="kategori" class="select" required>
+                <option value="Alat kecil" {{ old('kategori', $unit->jenisAlat?->kategori ?? 'Alat kecil') === 'Alat kecil' ? 'selected' : '' }}>Alat kecil</option>
+                <option value="Alat besar" {{ old('kategori', $unit->jenisAlat?->kategori) === 'Alat besar' ? 'selected' : '' }}>Alat besar</option>
+              </select>
+            </div>
+            <div class="field-group" style="grid-column: span 2;">
+              <label for="alat-spek">Spesifikasi <span class="req-star">*</span></label>
+              <input id="alat-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi', $unit->jenisAlat?->spesifikasi) }}" required />
+            </div>
+            @include('partials.jenis-alat-selector', [
+              'jenisAlats' => $jenisAlats,
+              'selectedJenisAlatId' => $unit->jenis_alat_id,
+            ])
             <div class="field-group">
               <label for="det-kondisi">Kondisi <span class="req-star">*</span></label>
               <select id="det-kondisi" name="kondisi" class="select" required>
@@ -96,6 +103,9 @@
                 <option value="Rusak" {{ old('kondisi', $unit->kondisi) === 'Rusak' ? 'selected' : '' }}>Rusak</option>
               </select>
             </div>
+          </div>
+
+          <div class="grid-3">
             <div class="field-group">
               <label for="det-status">Status <span class="req-star">*</span></label>
               <select id="det-status" name="status" class="select" required>
@@ -105,14 +115,13 @@
               </select>
             </div>
             <div class="field-group">
+              <label for="det-catatan">Catatan</label>
+              <input id="det-catatan" name="catatan" class="input" value="{{ old('catatan', $unit->catatan) }}" placeholder="Opsional" />
+            </div>
+            <div class="field-group">
               <label for="det-gambar">Ganti Foto / Gambar</label>
               <input id="det-gambar" type="file" name="gambar" class="input" accept="image/*" />
             </div>
-          </div>
-
-          <div class="field-group">
-            <label for="det-catatan">Catatan</label>
-            <input id="det-catatan" name="catatan" class="input" value="{{ old('catatan', $unit->catatan) }}" placeholder="Opsional" />
           </div>
 
           <div class="grid-3">
@@ -295,4 +304,5 @@
 
 @push('scripts')
   @include('partials.lokasi-cascade-script')
+  @include('partials.jenis-alat-selector-script')
 @endpush
