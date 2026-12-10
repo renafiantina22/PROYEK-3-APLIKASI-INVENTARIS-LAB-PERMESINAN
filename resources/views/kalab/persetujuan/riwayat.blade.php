@@ -19,8 +19,8 @@
                   <td><span class="badge {{ $keputusan->keputusan === 'Disetujui' ? 'badge-ok' : 'badge-danger' }}">{{ $keputusan->keputusan }}</span></td>
                   <td>{{ $keputusan->waktu?->format('d/m/Y H:i') ?? '—' }}@if ($keputusan->catatan_revisi) · {{ $keputusan->catatan_revisi }}@endif</td>
                   <td>
-                    <details class="report-actions-dropdown">
-                      <summary class="btn btn-outline btn-sm">Pilih Aksi <span aria-hidden="true">▾</span></summary>
+                    <details class="report-actions-dropdown" data-report-actions-dropdown>
+                      <summary class="btn btn-outline btn-sm" data-report-actions-trigger>Pilih Aksi <span aria-hidden="true">▾</span></summary>
                       <div class="report-actions-menu">
                         <a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}">Lihat Detail</a>
                         <a href="{{ route('kalab.laporan-inventaris.tracking', $laporan) }}">Tracking Alur</a>
@@ -66,3 +66,69 @@
     </section>
   </div>
 @endsection
+
+@push('scripts')
+  <script>
+    document.querySelectorAll('[data-report-actions-dropdown]').forEach((dropdown) => {
+      const trigger = dropdown.querySelector('[data-report-actions-trigger]');
+      const menu = dropdown.querySelector('.report-actions-menu');
+
+      const positionMenu = () => {
+        if (!dropdown.open || !trigger || !menu) {
+          return;
+        }
+
+        menu.style.visibility = 'hidden';
+        const triggerRect = trigger.getBoundingClientRect();
+        const menuRect = menu.getBoundingClientRect();
+        const margin = 8;
+        const left = Math.max(margin, Math.min(
+          triggerRect.right - menuRect.width,
+          window.innerWidth - menuRect.width - margin
+        ));
+        let top = triggerRect.bottom + 6;
+
+        if (top + menuRect.height > window.innerHeight - margin) {
+          top = triggerRect.top - menuRect.height - 6;
+        }
+
+        menu.style.left = `${left}px`;
+        menu.style.top = `${Math.max(margin, top)}px`;
+        menu.style.visibility = '';
+      };
+
+      dropdown.addEventListener('toggle', () => {
+        if (!dropdown.open) {
+          return;
+        }
+
+        document.querySelectorAll('[data-report-actions-dropdown][open]').forEach((otherDropdown) => {
+          if (otherDropdown !== dropdown) {
+            otherDropdown.open = false;
+          }
+        });
+
+        requestAnimationFrame(positionMenu);
+      });
+
+      window.addEventListener('resize', positionMenu);
+      window.addEventListener('scroll', positionMenu, true);
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('[data-report-actions-dropdown]')) {
+        document.querySelectorAll('[data-report-actions-dropdown][open]').forEach((dropdown) => {
+          dropdown.open = false;
+        });
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        document.querySelectorAll('[data-report-actions-dropdown][open]').forEach((dropdown) => {
+          dropdown.open = false;
+        });
+      }
+    });
+  </script>
+@endpush
