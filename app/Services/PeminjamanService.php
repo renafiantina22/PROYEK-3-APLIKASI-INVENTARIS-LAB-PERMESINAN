@@ -103,6 +103,9 @@ class PeminjamanService
         $gambarSerah = filled($pemeriksaanAwal['gambar_serah'] ?? null)
             ? (string) $pemeriksaanAwal['gambar_serah']
             : null;
+        $unitPilihanMap = is_array($pemeriksaanAwal['unit_pilihan'] ?? null)
+            ? $pemeriksaanAwal['unit_pilihan']
+            : [];
 
         return DB::transaction(function () use (
             $peminjaman,
@@ -112,11 +115,12 @@ class PeminjamanService
             $lengkapAwal,
             $bersihAwal,
             $catatanAwal,
-            $gambarSerah
+            $gambarSerah,
+            $unitPilihanMap
         ) {
             $lockedLoan = Peminjaman::whereKey($peminjaman->id)
                 ->lockForUpdate()
-                ->with(['rincian.jenisAlat', 'rincian.bahanHabisPakai'])
+                ->with(['rincian.jenisAlat', 'rincian.unitAlat', 'rincian.bahanHabisPakai'])
                 ->firstOrFail();
 
             if ($lockedLoan->status !== 'Diajukan') {
@@ -134,8 +138,86 @@ class PeminjamanService
             $allocatedCount = 0;
             $waktuSerah = now();
 
-            foreach ($lockedLoan->rincian as $rincian) {
-                if ($rincian->tipe_item === 'alat' && $rincian->jenis_alat_id) {
+            $alatRincians = $lockedLoan->rincian
+                ->where('tipe_item', 'alat')
+                ->filter(fn ($r) => (bool) $r->jenis_alat_id)
+                ->sortBy(function ($r) use ($unitPilihanMap) {
+                    $picked = array_values(array_filter(
+                        (array) ($unitPilihanMap[$r->id] ?? []),
+                        fn ($v) => $v !== null && $v !== ''
+                    ));
+                    if ($picked !== []) {
+                        return 0;
+                    }
+
+                    return $r->unit_alat_id ? 1 : 2;
+                });
+
+            foreach ($alatRincians as $rincian) {
+                $pickedIds = array_values(array_map(
+                    'intval',
+                    array_filter(
+                        (array) ($unitPilihanMap[$rincian->id] ?? []),
+                        fn ($v) => $v !== null && $v !== ''
+                    )
+                ));
+
+                $namaAlat = $rincian->jenisAlat?->nama ?? 'Alat';
+
+                if ($pickedIds !== []) {
+                    if (count($pickedIds) !== (int) $rincian->jumlah) {
+                        throw ValidationException::withMessages([
+                            'stok' => "Jumlah unit yang dipilih untuk {$namaAlat} harus {$rincian->jumlah} unit.",
+                        ]);
+                    }
+
+                    if (count(array_unique($pickedIds)) !== count($pickedIds)) {
+                        throw ValidationException::withMessages([
+                            'stok' => "Unit alat yang dipilih untuk {$namaAlat} tidak boleh ganda.",
+                        ]);
+                    }
+
+                    $lockedUnits = UnitAlat::whereIn('id', $pickedIds)
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    $units = collect();
+                    foreach ($pickedIds as $uid) {
+                        $unit = $lockedUnits->get($uid);
+                        if (! $unit || (int) $unit->jenis_alat_id !== (int) $rincian->jenis_alat_id) {
+                            throw ValidationException::withMessages([
+                                'stok' => "Unit alat yang dipilih untuk {$namaAlat} tidak sesuai dengan jenis alatnya.",
+                            ]);
+                        }
+
+                        if ($unit->status !== 'Tersedia' || $unit->kondisi !== 'Baik') {
+                            throw ValidationException::withMessages([
+                                'stok' => "Unit {$unit->kode_inventaris} sudah dipilih pada item lain atau sedang tidak tersedia.",
+                            ]);
+                        }
+
+                        $units->push($unit);
+                    }
+                } elseif ($rincian->unit_alat_id && (int) $rincian->jumlah === 1) {
+                    $unit = UnitAlat::whereKey($rincian->unit_alat_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $unit || (int) $unit->jenis_alat_id !== (int) $rincian->jenis_alat_id) {
+                        throw ValidationException::withMessages([
+                            'stok' => "Unit alat yang diminta untuk {$namaAlat} tidak ditemukan.",
+                        ]);
+                    }
+
+                    if ($unit->status !== 'Tersedia' || $unit->kondisi !== 'Baik') {
+                        throw ValidationException::withMessages([
+                            'stok' => "Unit {$unit->kode_inventaris} yang diminta peminjam sedang tidak tersedia. Silakan pilih unit pengganti.",
+                        ]);
+                    }
+
+                    $units = collect([$unit]);
+                } else {
                     $units = UnitAlat::where('jenis_alat_id', $rincian->jenis_alat_id)
                         ->where('status', 'Tersedia')
                         ->where('kondisi', 'Baik')
@@ -145,50 +227,55 @@ class PeminjamanService
                         ->get();
 
                     if ($units->count() < $rincian->jumlah) {
-                        $namaAlat = $rincian->jenisAlat?->nama ?? 'Alat';
                         throw ValidationException::withMessages([
                             'stok' => "Stok unit {$namaAlat} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$units->count()} unit).",
                         ]);
                     }
-
-                    foreach ($units as $unit) {
-                        $unit->update(['status' => 'Dipinjam']);
-
-                        SerahUnit::create([
-                            'peminjaman_id' => $lockedLoan->id,
-                            'rincian_peminjaman_id' => $rincian->id,
-                            'unit_alat_id' => $unit->id,
-                            'diserahkan_oleh' => $plpId,
-                            'waktu_serah' => $waktuSerah,
-                            'kondisi_awal' => $kondisiAwal,
-                            'lengkap_awal' => $lengkapAwal,
-                            'bersih_awal' => $bersihAwal,
-                            'catatan_awal' => $catatanAwal,
-                        ]);
-
-                        $unit->recordHistory(
-                            $petugas->id,
-                            'Peminjaman',
-                            "Dipinjam {$lockedLoan->nama_peminjam} ({$lockedLoan->kode_peminjaman})"
-                        );
-
-                        $allocatedCount++;
-                    }
-                } elseif ($rincian->tipe_item === 'bahan' && $rincian->bahan_habis_pakai_id) {
-                    $bahan = BahanHabisPakai::whereKey($rincian->bahan_habis_pakai_id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if (! $bahan || $bahan->stok < $rincian->jumlah) {
-                        $namaBahan = $bahan?->nama ?? 'Bahan';
-                        $stokAda = $bahan?->stok ?? 0;
-                        throw ValidationException::withMessages([
-                            'stok' => "Stok bahan {$namaBahan} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$stokAda}).",
-                        ]);
-                    }
-
-                    $bahan->adjustStock('keluar', $rincian->jumlah);
                 }
+
+                foreach ($units as $unit) {
+                    $unit->update(['status' => 'Dipinjam']);
+
+                    SerahUnit::create([
+                        'peminjaman_id' => $lockedLoan->id,
+                        'rincian_peminjaman_id' => $rincian->id,
+                        'unit_alat_id' => $unit->id,
+                        'diserahkan_oleh' => $plpId,
+                        'waktu_serah' => $waktuSerah,
+                        'kondisi_awal' => $kondisiAwal,
+                        'lengkap_awal' => $lengkapAwal,
+                        'bersih_awal' => $bersihAwal,
+                        'catatan_awal' => $catatanAwal,
+                    ]);
+
+                    $unit->recordHistory(
+                        $petugas->id,
+                        'Peminjaman',
+                        "Dipinjam {$lockedLoan->nama_peminjam} ({$lockedLoan->kode_peminjaman})"
+                    );
+
+                    $allocatedCount++;
+                }
+            }
+
+            foreach ($lockedLoan->rincian->where('tipe_item', 'bahan') as $rincian) {
+                if (! $rincian->bahan_habis_pakai_id) {
+                    continue;
+                }
+
+                $bahan = BahanHabisPakai::whereKey($rincian->bahan_habis_pakai_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $bahan || $bahan->stok < $rincian->jumlah) {
+                    $namaBahan = $bahan?->nama ?? 'Bahan';
+                    $stokAda = $bahan?->stok ?? 0;
+                    throw ValidationException::withMessages([
+                        'stok' => "Stok bahan {$namaBahan} tidak mencukupi (dibutuhkan {$rincian->jumlah}, tersedia {$stokAda}).",
+                    ]);
+                }
+
+                $bahan->adjustStock('keluar', $rincian->jumlah);
             }
 
             $updateLoan = [

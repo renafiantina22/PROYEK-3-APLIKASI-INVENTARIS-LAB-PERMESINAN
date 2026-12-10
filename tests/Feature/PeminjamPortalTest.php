@@ -199,4 +199,68 @@ class PeminjamPortalTest extends TestCase
         $this->assertSame(asset('uploads/alat/jangka-custom.png'), $alatCatalog->firstWhere('id', $jenis->id)['gambar_url']);
         $this->assertSame(asset('uploads/bahan/amplas-custom.png'), $bahanCatalog->firstWhere('id', $bahan->id)['gambar_url']);
     }
+
+    public function test_peminjam_bisa_memilih_unit_alat_spesifik_di_katalog(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        [, $jenis] = $this->buatKatalog();
+        $units = UnitAlat::where('jenis_alat_id', $jenis->id)->orderBy('kode_inventaris')->get();
+        $units[0]->update(['merek' => 'Mitutoyo']);
+        $units[1]->update(['merek' => 'Krisbow']);
+
+        $catalogResponse = $this->actingAs($peminjam)->get(route('peminjam.portal'))->assertOk();
+        $alatEntry = $catalogResponse->viewData('alatCatalog')->firstWhere('id', $jenis->id);
+        $this->assertCount(2, $alatEntry['units']);
+        $this->assertStringContainsString('Mitutoyo', $alatEntry['merek_ringkas']);
+        $this->assertStringContainsString('Krisbow', $alatEntry['merek_ringkas']);
+
+        $today = now()->toDateString();
+        $this->actingAs($peminjam)->post(route('peminjam.store'), [
+            'nama_peminjam' => 'Salsa Nabila',
+            'nim_nip' => '2304101099',
+            'kelas_prodi' => '2B - D3 Teknik Mesin',
+            'jenis_peminjaman' => 'Praktikum di Laboratorium',
+            'tanggal_pinjam' => $today,
+            'waktu_mulai' => '08:00',
+            'waktu_rencana_kembali' => '12:00',
+            'sesi' => 'Sesi Pagi (07.00-12.00)',
+            'alat' => [
+                ['jenis_alat_id' => $jenis->id, 'unit_alat_id' => $units[1]->id, 'jumlah' => 1],
+            ],
+        ])->assertRedirect();
+
+        $peminjaman = Peminjaman::with('rincian')->firstOrFail();
+        $this->assertCount(1, $peminjaman->rincian);
+        $this->assertSame($units[1]->id, $peminjaman->rincian->first()->unit_alat_id);
+
+        $this->actingAs($peminjam)->get(route('peminjam.success', $peminjaman))
+            ->assertOk()
+            ->assertSee('INV-PM-02')
+            ->assertSee('Krisbow');
+    }
+
+    public function test_pengajuan_ditolak_jika_unit_spesifik_tidak_tersedia(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        [, $jenis] = $this->buatKatalog();
+        $unitDipinjam = UnitAlat::where('jenis_alat_id', $jenis->id)->orderBy('kode_inventaris')->skip(1)->firstOrFail();
+        $unitDipinjam->update(['status' => 'Dipinjam']);
+
+        $today = now()->toDateString();
+        $this->actingAs($peminjam)->post(route('peminjam.store'), [
+            'nama_peminjam' => 'Salsa Nabila',
+            'nim_nip' => '2304101099',
+            'kelas_prodi' => '2B',
+            'jenis_peminjaman' => 'Praktikum di Laboratorium',
+            'tanggal_pinjam' => $today,
+            'waktu_mulai' => '08:00',
+            'waktu_rencana_kembali' => '12:00',
+            'sesi' => 'Sesi Pagi (07.00-12.00)',
+            'alat' => [
+                ['jenis_alat_id' => $jenis->id, 'unit_alat_id' => $unitDipinjam->id, 'jumlah' => 1],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        $this->assertDatabaseCount('peminjaman', 0);
+    }
 }

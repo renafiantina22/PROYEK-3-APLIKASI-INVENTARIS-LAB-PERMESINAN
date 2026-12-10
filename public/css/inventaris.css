@@ -3399,6 +3399,127 @@ header.pm-top {
   margin-bottom: 0.75rem;
 }
 
+.pm-thumb-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+
+.pm-thumb-btn:hover .pm-thumb {
+  border-color: var(--color-brand);
+}
+
+.pm-unit-summary {
+  font-size: var(--text-meta);
+  color: var(--color-muted);
+  margin-bottom: 0.75rem;
+}
+
+.pm-unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.65rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.pm-unit-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+}
+
+.pm-unit-card:hover:not(:disabled) {
+  border-color: var(--color-brand);
+}
+
+.pm-unit-card.selected {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft, #f0fdf4);
+  box-shadow: 0 0 0 1px var(--color-brand);
+}
+
+.pm-unit-card.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--color-bg, #f8fafc);
+}
+
+.pm-unit-thumb {
+  width: 4.25rem;
+  height: 3.25rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+}
+
+.pm-unit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.pm-unit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.pm-unit-brand {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.pm-unit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+}
+
+.pm-unit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  background: var(--color-brand-soft, #ecfdf3);
+  color: var(--color-brand-ink, #166534);
+  border: 1px solid var(--color-border);
+}
+
+.pm-unit-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.9rem;
+}
+
 .pm-thumb-svg {
   width: 7.5rem;
   height: 4rem;

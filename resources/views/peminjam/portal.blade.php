@@ -102,12 +102,28 @@
         });
       }
 
-      const initialAlat = {};
+      const initialAlatUnits = {};
       if (Array.isArray(OLD_INPUT.alat)) {
         OLD_INPUT.alat.forEach((row) => {
-          const id = String(row.jenis_alat_id || '');
-          const qty = Math.max(0, Number(row.jumlah) || 0);
-          if (id && qty > 0 && alatMap[id]) initialAlat[id] = (initialAlat[id] || 0) + qty;
+          const jenisId = String(row.jenis_alat_id || '');
+          const alat = alatMap[jenisId];
+          if (!alat) return;
+          if (!initialAlatUnits[jenisId]) initialAlatUnits[jenisId] = [];
+
+          const unitId = row.unit_alat_id ? String(row.unit_alat_id) : '';
+          if (unitId) {
+            const found = (alat.units || []).find((u) => String(u.id) === unitId && u.tersedia);
+            if (found && !initialAlatUnits[jenisId].includes(unitId)) {
+              initialAlatUnits[jenisId].push(unitId);
+            }
+          } else {
+            const qty = Math.max(0, Number(row.jumlah) || 0);
+            const avail = (alat.units || []).filter((u) => u.tersedia && !initialAlatUnits[jenisId].includes(String(u.id)));
+            avail.slice(0, qty).forEach((u) => initialAlatUnits[jenisId].push(String(u.id)));
+          }
+        });
+        Object.keys(initialAlatUnits).forEach((k) => {
+          if (!initialAlatUnits[k].length) delete initialAlatUnits[k];
         });
       }
 
@@ -128,7 +144,7 @@
         alert: '',
         errs: {},
         pk: initialPk,
-        alat: initialAlat,
+        alatUnits: initialAlatUnits,
         bahan: initialBahan,
         F: {
           nama_peminjam: OLD_INPUT.nama_peminjam || '',
@@ -176,9 +192,9 @@
         '</div>';
       };
 
-      const demandAlat = (id) => {
+      const paketDemandAlat = (id) => {
         const key = String(id);
-        let total = pm.alat[key] || 0;
+        let total = 0;
         Object.entries(pm.pk).forEach(([pid, pQty]) => {
           const p = paketMap[pid];
           if (!p || !pQty) return;
@@ -190,6 +206,19 @@
         });
         return total;
       };
+
+      const selectedUnitIds = (id) => pm.alatUnits[String(id)] || [];
+
+      const findUnit = (alat, unitId) => (alat?.units || []).find((u) => String(u.id) === String(unitId)) || null;
+
+      const unitShortLabel = (u) => {
+        if (!u) return '';
+        return u.merek && u.merek !== '-' ? u.kode_inventaris + ' · ' + u.merek : u.kode_inventaris;
+      };
+
+      const maxPickableAlat = (alat) => Math.max(0, (alat?.stok || 0) - paketDemandAlat(alat?.id));
+
+      const demandAlat = (id) => selectedUnitIds(id).length + paketDemandAlat(id);
 
       const demandBahan = (id) => {
         const key = String(id);
@@ -375,13 +404,24 @@
           });
 
           ALAT_LIST.forEach((a) => {
-            const qty = pm.alat[String(a.id)] || 0;
+            const unitIds = selectedUnitIds(a.id);
+            const qty = unitIds.length;
             if (!qty) return;
             const d = demandAlat(a.id);
+            const unitChips = unitIds.map((uid) => {
+              const u = findUnit(a, uid);
+              if (!u) return '';
+              return '<span class="pm-unit-chip">' +
+                '<span>' + esc(unitShortLabel(u)) + '</span>' +
+                '<button type="button" data-remove-unit-jenis="' + a.id + '" data-remove-unit-id="' + esc(uid) + '" aria-label="Hapus unit ' + esc(u.kode_inventaris) + '">&times;</button>' +
+              '</span>';
+            }).join('');
             lines += '<div class="pm-cart-line">' +
               '<div class="pm-row" style="justify-content:space-between;"><b>' + esc(a.nama) + '</b>' + badge(d <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</div>' +
               '<div class="pm-note">' + esc(a.spesifikasi) + '</div>' +
+              '<div class="pm-unit-chips">' + unitChips + '</div>' +
               '<div class="pm-row" style="margin-top:6px;">' +
+                '<button type="button" class="pm-btn out sm" data-pick-alat="' + a.id + '">Ubah Unit</button>' +
                 qtyHtml(qty, 'alat', a.id, d < a.stok) +
                 '<button type="button" class="pm-btn out sm" data-del-alat="' + a.id + '">Hapus</button>' +
               '</div>' +
@@ -431,7 +471,8 @@
         }) : [];
 
         const as = showAlat ? ALAT_LIST.filter((a) => {
-          const matchQ = !q || (a.nama + ' ' + a.spesifikasi + ' ' + a.jenis_ukur).toLowerCase().includes(q);
+          const unitHaystack = (a.units || []).map((u) => u.kode_inventaris + ' ' + u.merek + ' ' + u.catatan).join(' ');
+          const matchQ = !q || (a.nama + ' ' + a.spesifikasi + ' ' + a.jenis_ukur + ' ' + (a.merek_ringkas || '') + ' ' + unitHaystack).toLowerCase().includes(q);
           const matchCat = fl === 'Semua' || fl === 'Tersedia Saja'
             || (fl === 'Alat Ukur' && a.jenis_ukur.toLowerCase().includes('ukur'))
             || (fl === 'Alat Tangan' && a.jenis_ukur.toLowerCase().includes('tangan'))
@@ -475,14 +516,28 @@
         if (as.length) {
           leftHtml += '<h2 style="margin-top:18px;">Alat Individual</h2><div class="pm-grid">' +
             as.map((a) => {
-              const qty = pm.alat[String(a.id)] || 0;
+              const unitIds = selectedUnitIds(a.id);
+              const qty = unitIds.length;
               const kind = a.jenis_ukur.toLowerCase().includes('ukur') ? 'ukur' : 'alat';
+              const pickedPreview = qty
+                ? '<div class="pm-unit-chips">' + unitIds.map((uid) => {
+                    const u = findUnit(a, uid);
+                    return u ? '<span class="pm-unit-chip">' + esc(unitShortLabel(u)) + '</span>' : '';
+                  }).join('') + '</div>'
+                : '';
               return '<div class="pm-item">' +
-                thumbHtml(a.gambar_url, a.nama, kind, a.jenis_ukur, 'pm-b-blue') +
+                '<button type="button" class="pm-thumb-btn" data-pick-alat="' + a.id + '" aria-label="Pilih unit ' + esc(a.nama) + '">' +
+                  thumbHtml(a.gambar_url, a.nama, kind, a.jenis_ukur, 'pm-b-blue') +
+                '</button>' +
                 '<b>' + esc(a.nama) + '</b>' +
                 '<span class="pm-muted">' + esc(a.spesifikasi) + '</span>' +
+                (a.merek_ringkas ? '<span class="pm-info">Merek: ' + esc(a.merek_ringkas) + '</span>' : '') +
                 '<span>Tersedia ' + a.stok + ' unit ' + badge(a.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
-                '<div class="pm-row pm-push">' + qtyHtml(qty, 'alat', a.id, demandAlat(a.id) < a.stok) + '</div>' +
+                pickedPreview +
+                '<div class="pm-row pm-push">' +
+                  '<button type="button" class="pm-btn out sm" data-pick-alat="' + a.id + '" ' + (!(a.units || []).length ? 'disabled' : '') + '>' + (qty ? 'Pilih Unit (' + qty + ')' : 'Pilih Unit') + '</button>' +
+                  qtyHtml(qty, 'alat', a.id, demandAlat(a.id) < a.stok) +
+                '</div>' +
               '</div>';
             }).join('') +
           '</div>';
@@ -617,10 +672,17 @@
           itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(p.nama) + '</strong><div class="pm-note">Paket Praktikum · ' + esc(p.info_label) + '</div></div></div></td><td class="r">' + qty + ' paket</td><td>' + badge(paketStatus(p)) + '</td></tr>');
         });
         ALAT_LIST.forEach((a) => {
-          const qty = pm.alat[String(a.id)] || 0;
-          if (!qty) return;
-          const img = a.gambar_url ? '<img src="' + esc(a.gambar_url) + '" alt="' + esc(a.nama) + '" class="item-thumb-sm" />' : '';
-          itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(a.nama) + '</strong><div class="pm-note">Alat · ' + esc(a.spesifikasi) + '</div></div></div></td><td class="r">' + qty + ' unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+          const unitIds = selectedUnitIds(a.id);
+          if (!unitIds.length) return;
+          unitIds.forEach((uid) => {
+            const u = findUnit(a, uid);
+            const imgUrl = u?.gambar_url || a.gambar_url;
+            const img = imgUrl ? '<img src="' + esc(imgUrl) + '" alt="' + esc(a.nama) + '" class="item-thumb-sm" />' : '';
+            const unitMeta = u
+              ? 'Unit ' + u.kode_inventaris + (u.merek && u.merek !== '-' ? ' · ' + u.merek : '') + ' · ' + a.spesifikasi
+              : 'Alat · ' + a.spesifikasi;
+            itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(a.nama) + '</strong><div class="pm-note">' + esc(unitMeta) + '</div></div></div></td><td class="r">1 unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+          });
         });
         BAHAN_LIST.forEach((b) => {
           const qty = pm.bahan[String(b.id)] || 0;
@@ -690,11 +752,14 @@
         });
 
         idx = 0;
-        Object.entries(pm.alat).forEach(([id, qty]) => {
-          if (!qty) return;
-          addHidden('alat[' + idx + '][jenis_alat_id]', id);
-          addHidden('alat[' + idx + '][jumlah]', qty);
-          idx++;
+        Object.entries(pm.alatUnits).forEach(([jenisId, unitIds]) => {
+          if (!Array.isArray(unitIds) || !unitIds.length) return;
+          unitIds.forEach((unitId) => {
+            addHidden('alat[' + idx + '][jenis_alat_id]', jenisId);
+            addHidden('alat[' + idx + '][unit_alat_id]', unitId);
+            addHidden('alat[' + idx + '][jumlah]', 1);
+            idx++;
+          });
         });
 
         idx = 0;
@@ -848,24 +913,123 @@
             });
           });
 
+          const openUnitPicker = (jenisId) => {
+            const a = alatMap[String(jenisId)];
+            if (!a) return;
+            const maxAllowed = maxPickableAlat(a);
+            const reservedPkg = paketDemandAlat(a.id);
+            const draft = new Set(selectedUnitIds(a.id).map(String));
+            let modalErr = '';
+
+            const renderUnitModal = () => {
+              const unitCards = (a.units || []).map((u) => {
+                const uid = String(u.id);
+                const isSel = draft.has(uid);
+                const disabled = !u.tersedia;
+                const statusBadge = disabled
+                  ? '<span class="pm-badge pm-b-bad">' + esc(u.kondisi === 'Rusak' ? 'Rusak' : u.status) + '</span>'
+                  : (isSel ? '<span class="pm-badge pm-b-ok">Dipilih</span>' : '<span class="pm-badge pm-b-blue">Tersedia</span>');
+                return '<button type="button" class="pm-unit-card' + (isSel ? ' selected' : '') + (disabled ? ' is-disabled' : '') + '" data-toggle-unit-card="' + esc(uid) + '" ' + (disabled ? 'disabled' : '') + '>' +
+                  '<img src="' + esc(u.gambar_url) + '" alt="' + esc(u.kode_inventaris) + '" class="pm-unit-thumb" />' +
+                  '<div class="pm-unit-meta">' +
+                    '<div class="pm-unit-head"><strong>' + esc(u.kode_inventaris) + '</strong>' + statusBadge + '</div>' +
+                    '<div class="pm-unit-brand">Merek: ' + esc(u.merek) + '</div>' +
+                    '<div class="pm-note">Lokasi: ' + esc(u.lokasi) + '</div>' +
+                    (u.catatan ? '<div class="pm-note">' + esc(u.catatan) + '</div>' : '') +
+                  '</div>' +
+                '</button>';
+              }).join('');
+
+              const pkgNote = reservedPkg > 0
+                ? ' · ' + reservedPkg + ' unit sudah dialokasikan untuk paket terpilih'
+                : '';
+
+              openModal(
+                'Pilih Unit · ' + a.nama,
+                '<p class="pm-muted" style="margin:0 0 6px;">' + esc(a.spesifikasi) + '</p>' +
+                '<div class="pm-unit-summary">Dipilih <strong>' + draft.size + '</strong> dari maks <strong>' + maxAllowed + '</strong> unit tersedia' + esc(pkgNote) + '</div>' +
+                (modalErr ? '<div class="pm-alert" role="alert" style="margin-bottom:10px;">' + esc(modalErr) + '</div>' : '') +
+                '<div class="pm-unit-grid">' + (unitCards || '<p class="pm-empty">Belum ada unit terdaftar untuk alat ini.</p>') + '</div>',
+                '<button type="button" class="pm-btn out sm" id="pm-unit-reset">Reset</button>' +
+                '<button type="button" class="pm-btn out sm" id="pm-unit-cancel">Batal</button>' +
+                '<button type="button" class="pm-btn sm" id="pm-unit-save">Simpan Pilihan (' + draft.size + ')</button>'
+              );
+
+              modalBody.querySelectorAll('[data-toggle-unit-card]').forEach((card) => {
+                card.addEventListener('click', () => {
+                  const uid = card.getAttribute('data-toggle-unit-card');
+                  modalErr = '';
+                  if (draft.has(uid)) {
+                    draft.delete(uid);
+                  } else {
+                    if (draft.size >= maxAllowed) {
+                      modalErr = 'Maksimal ' + maxAllowed + ' unit tersedia dapat dipilih untuk alat ini.';
+                    } else {
+                      draft.add(uid);
+                    }
+                  }
+                  renderUnitModal();
+                });
+              });
+
+              document.getElementById('pm-unit-reset')?.addEventListener('click', () => {
+                draft.clear();
+                modalErr = '';
+                renderUnitModal();
+              });
+              document.getElementById('pm-unit-cancel')?.addEventListener('click', closeModal);
+              document.getElementById('pm-unit-save')?.addEventListener('click', () => {
+                const picked = Array.from(draft);
+                if (picked.length) pm.alatUnits[String(a.id)] = picked;
+                else delete pm.alatUnits[String(a.id)];
+                pm.alert = '';
+                closeModal();
+                render();
+              });
+            };
+
+            renderUnitModal();
+          };
+
+          appEl.querySelectorAll('[data-pick-alat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              openUnitPicker(btn.getAttribute('data-pick-alat'));
+            });
+          });
+
+          appEl.querySelectorAll('[data-remove-unit-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const jenisId = btn.getAttribute('data-remove-unit-jenis');
+              const uid = btn.getAttribute('data-remove-unit-id');
+              const next = selectedUnitIds(jenisId).filter((id) => String(id) !== String(uid));
+              if (next.length) pm.alatUnits[String(jenisId)] = next;
+              else delete pm.alatUnits[String(jenisId)];
+              pm.alert = '';
+              render();
+            });
+          });
+
           appEl.querySelectorAll('[data-inc-alat]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const id = btn.getAttribute('data-inc-alat');
               const a = alatMap[id];
-              if (a && demandAlat(id) < a.stok) {
-                pm.alat[id] = (pm.alat[id] || 0) + 1;
-                pm.alert = '';
-                render();
-              }
+              if (!a || demandAlat(id) >= a.stok) return;
+              const current = selectedUnitIds(id);
+              const nextUnit = (a.units || []).find((u) => u.tersedia && !current.includes(String(u.id)));
+              if (!nextUnit) return;
+              pm.alatUnits[String(id)] = [...current, String(nextUnit.id)];
+              pm.alert = '';
+              render();
             });
           });
 
           appEl.querySelectorAll('[data-dec-alat]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const id = btn.getAttribute('data-dec-alat');
-              const next = (pm.alat[id] || 0) - 1;
-              if (next > 0) pm.alat[id] = next;
-              else delete pm.alat[id];
+              const current = selectedUnitIds(id);
+              const next = current.slice(0, -1);
+              if (next.length) pm.alatUnits[String(id)] = next;
+              else delete pm.alatUnits[String(id)];
               pm.alert = '';
               render();
             });
@@ -873,7 +1037,7 @@
 
           appEl.querySelectorAll('[data-del-alat]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              delete pm.alat[btn.getAttribute('data-del-alat')];
+              delete pm.alatUnits[btn.getAttribute('data-del-alat')];
               pm.alert = '';
               render();
             });

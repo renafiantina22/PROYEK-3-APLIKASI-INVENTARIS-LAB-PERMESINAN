@@ -90,7 +90,14 @@
                     @if ($thumbUrl)
                       <img src="{{ $thumbUrl }}" alt="{{ $itemNama }}" class="item-thumb-sm" />
                     @endif
-                    <strong>{{ $itemNama }}</strong>
+                    <div>
+                      <strong>{{ $itemNama }}</strong>
+                      @if ($item->unitAlat)
+                        <div class="pm-note">
+                          Unit {{ $item->unitAlat->kode_inventaris }}{{ $item->unitAlat->merek ? ' · ' . $item->unitAlat->merek : '' }}
+                        </div>
+                      @endif
+                    </div>
                   </div>
                 </td>
                 <td>
