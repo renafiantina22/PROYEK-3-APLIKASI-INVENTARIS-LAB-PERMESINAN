@@ -9,6 +9,7 @@ use App\Models\Peminjaman;
 use App\Models\PilihanPaket;
 use App\Models\RincianPeminjaman;
 use App\Models\UnitAlat;
+use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,8 @@ use Illuminate\View\View;
 
 class PeminjamPortalController extends Controller
 {
+    public function __construct(private readonly PeminjamanService $peminjamanService) {}
+
     private const JENIS_OPTIONS = [
         'Praktikum di Laboratorium',
         'Dibawa Keluar Laboratorium',
@@ -34,15 +37,25 @@ class PeminjamPortalController extends Controller
         $user = $request->user()->load(['peran', 'peminjam']);
 
         $pakets = PaketPraktikum::where('is_aktif', true)
-            ->with(['komponen.jenisAlat', 'komponen.bahanHabisPakai'])
+            ->with([
+                'komponen.jenisAlat.unitAlat' => fn ($q) => $q
+                    ->whereNotNull('gambar')
+                    ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
+                'komponen.bahanHabisPakai',
+            ])
             ->orderBy('nama')
             ->get();
 
-        $jenisAlats = JenisAlat::withCount([
-            'unitAlat as tersedia_count' => fn ($q) => $q
-                ->where('status', 'Tersedia')
-                ->where('kondisi', 'Baik'),
+        $jenisAlats = JenisAlat::with([
+            'unitAlat' => fn ($q) => $q
+                ->with(['area', 'lemari', 'rak'])
+                ->orderBy('kode_inventaris'),
         ])
+            ->withCount([
+                'unitAlat as tersedia_count' => fn ($q) => $q
+                    ->where('status', 'Tersedia')
+                    ->where('kondisi', 'Baik'),
+            ])
             ->orderBy('nama')
             ->get();
 
@@ -76,6 +89,7 @@ class PeminjamPortalController extends Controller
                         'sifat' => null,
                         'satuan' => 'unit',
                         'jumlah' => $k->jumlah,
+                        'gambar_url' => $this->peminjamanService->resolveJenisAlatGambarUrl($k->jenisAlat),
                     ];
                 }
 
@@ -88,6 +102,7 @@ class PeminjamPortalController extends Controller
                         'sifat' => $k->bahanHabisPakai->sifat,
                         'satuan' => $k->bahanHabisPakai->satuan,
                         'jumlah' => $k->jumlah,
+                        'gambar_url' => $this->peminjamanService->resolveBahanGambarUrl($k->bahanHabisPakai),
                     ];
                 }
 
@@ -112,20 +127,49 @@ class PeminjamPortalController extends Controller
                 'keterangan' => $paket->keterangan ?: 'Paket praktikum laboratorium',
                 'deskripsi' => $paket->deskripsi ?: ($paket->keterangan ?: ''),
                 'info_label' => $parts !== [] ? implode(', ', $parts) : '0 komponen',
+                'gambar_url' => $this->peminjamanService->resolvePaketGambarUrl($paket),
                 'komponen' => $komponen,
             ];
         })->values();
 
-        $alatCatalog = $jenisAlats->map(fn (JenisAlat $ja) => [
-            'id' => $ja->id,
-            'kode' => $ja->kode,
-            'nama' => $ja->nama,
-            'kategori' => $ja->kategori,
-            'jenis_ukur' => $ja->jenis_ukur,
-            'spesifikasi' => $ja->spesifikasi ?: '-',
-            'stok' => (int) $ja->tersedia_count,
-            'satuan' => 'unit',
-        ])->values();
+        $alatCatalog = $jenisAlats->map(function (JenisAlat $ja) {
+            $fallbackUrl = $this->peminjamanService->resolveJenisAlatGambarUrl($ja);
+            $units = $ja->unitAlat
+                ->sortBy(fn (UnitAlat $u) => ($u->status === 'Tersedia' && $u->kondisi === 'Baik' ? '0_' : '1_').$u->kode_inventaris)
+                ->map(fn (UnitAlat $u) => [
+                    'id' => $u->id,
+                    'kode_inventaris' => $u->kode_inventaris,
+                    'merek' => $u->merek ?: '-',
+                    'lokasi' => $u->lokasiLabel() ?: '-',
+                    'kondisi' => $u->kondisi,
+                    'status' => $u->status,
+                    'catatan' => $u->catatan ?: '',
+                    'tersedia' => $u->status === 'Tersedia' && $u->kondisi === 'Baik',
+                    'gambar_url' => $u->gambarUrl() ?? $fallbackUrl,
+                ])
+                ->values();
+
+            $merekRingkas = $ja->unitAlat
+                ->pluck('merek')
+                ->filter(fn ($m) => filled($m))
+                ->unique()
+                ->values()
+                ->implode(', ');
+
+            return [
+                'id' => $ja->id,
+                'kode' => $ja->kode,
+                'nama' => $ja->nama,
+                'kategori' => $ja->kategori,
+                'jenis_ukur' => $ja->jenis_ukur,
+                'spesifikasi' => $ja->spesifikasi ?: '-',
+                'merek_ringkas' => $merekRingkas,
+                'stok' => (int) $ja->tersedia_count,
+                'satuan' => 'unit',
+                'gambar_url' => $fallbackUrl,
+                'units' => $units,
+            ];
+        })->values();
 
         $bahanCatalog = $bahanList->map(fn (BahanHabisPakai $bh) => [
             'id' => $bh->id,
@@ -135,6 +179,7 @@ class PeminjamPortalController extends Controller
             'sifat' => $bh->sifat,
             'stok' => (int) $bh->stok,
             'satuan' => $bh->satuan,
+            'gambar_url' => $this->peminjamanService->resolveBahanGambarUrl($bh),
         ])->values();
 
         return view('peminjam.portal', [
@@ -217,14 +262,15 @@ class PeminjamPortalController extends Controller
                 }
             }
 
-            foreach ($selectedAlats as $jenisId => $jumlah) {
+            foreach ($selectedAlats as $alatEntry) {
                 RincianPeminjaman::create([
                     'peminjaman_id' => $peminjaman->id,
                     'pilihan_paket_id' => null,
                     'tipe_item' => 'alat',
-                    'jenis_alat_id' => $jenisId,
+                    'jenis_alat_id' => $alatEntry['jenis_alat_id'],
+                    'unit_alat_id' => $alatEntry['unit_alat_id'],
                     'bahan_habis_pakai_id' => null,
-                    'jumlah' => $jumlah,
+                    'jumlah' => $alatEntry['jumlah'],
                 ]);
             }
 
@@ -254,13 +300,24 @@ class PeminjamPortalController extends Controller
 
         $peminjaman->load([
             'pilihanPaket.paketPraktikum',
-            'rincian.jenisAlat',
+            'rincian.unitAlat',
+            'rincian.jenisAlat.unitAlat' => fn ($q) => $q
+                ->whereNotNull('gambar')
+                ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
             'rincian.bahanHabisPakai',
         ]);
+
+        $itemGambarMap = [];
+        foreach ($peminjaman->rincian as $rincian) {
+            $itemGambarMap[$rincian->id] = $rincian->tipe_item === 'alat'
+                ? ($rincian->unitAlat?->gambarUrl() ?? $this->peminjamanService->resolveJenisAlatGambarUrl($rincian->jenisAlat))
+                : $this->peminjamanService->resolveBahanGambarUrl($rincian->bahanHabisPakai);
+        }
 
         return view('peminjam.success', [
             'user' => $request->user()->load('peminjam'),
             'peminjaman' => $peminjaman,
+            'itemGambarMap' => $itemGambarMap,
         ]);
     }
 
@@ -296,6 +353,7 @@ class PeminjamPortalController extends Controller
             'paket.*.jumlah_paket' => ['required_with:paket', 'integer', 'min:1'],
             'alat' => ['nullable', 'array'],
             'alat.*.jenis_alat_id' => ['required_with:alat', 'integer', 'min:1'],
+            'alat.*.unit_alat_id' => ['nullable', 'integer', 'min:1'],
             'alat.*.jumlah' => ['required_with:alat', 'integer', 'min:1'],
             'bahan' => ['nullable', 'array'],
             'bahan.*.bahan_habis_pakai_id' => ['required_with:bahan', 'integer', 'min:1'],
@@ -328,11 +386,18 @@ class PeminjamPortalController extends Controller
             $paketCounts[$id] = ($paketCounts[$id] ?? 0) + $qty;
         }
 
-        $alatCounts = [];
+        $specificUnits = [];
+        $genericAlatCounts = [];
         foreach ($validated['alat'] ?? [] as $row) {
-            $id = (int) $row['jenis_alat_id'];
-            $qty = (int) $row['jumlah'];
-            $alatCounts[$id] = ($alatCounts[$id] ?? 0) + $qty;
+            $jenisId = (int) $row['jenis_alat_id'];
+            $unitId = ! empty($row['unit_alat_id']) ? (int) $row['unit_alat_id'] : null;
+
+            if ($unitId !== null) {
+                $specificUnits[$unitId] = $jenisId;
+            } else {
+                $qty = (int) $row['jumlah'];
+                $genericAlatCounts[$jenisId] = ($genericAlatCounts[$jenisId] ?? 0) + $qty;
+            }
         }
 
         $bahanCounts = [];
@@ -342,15 +407,50 @@ class PeminjamPortalController extends Controller
             $bahanCounts[$id] = ($bahanCounts[$id] ?? 0) + $qty;
         }
 
-        if ($paketCounts === [] && $alatCounts === [] && $bahanCounts === []) {
+        if ($paketCounts === [] && $specificUnits === [] && $genericAlatCounts === [] && $bahanCounts === []) {
             throw ValidationException::withMessages([
                 'items' => 'Pilih minimal 1 paket praktikum, alat, atau bahan sebelum mengirim pengajuan.',
             ]);
         }
 
         $selectedPakets = [];
-        $demandAlat = $alatCounts;
+        $demandAlat = $genericAlatCounts;
         $demandBahan = $bahanCounts;
+        $selectedAlats = [];
+
+        if ($specificUnits !== []) {
+            $unitModels = UnitAlat::whereIn('id', array_keys($specificUnits))->get()->keyBy('id');
+
+            foreach ($specificUnits as $unitId => $expectedJenisId) {
+                $unit = $unitModels->get($unitId);
+                if (! $unit || (int) $unit->jenis_alat_id !== $expectedJenisId) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Unit alat yang dipilih tidak sesuai dengan jenis alatnya.',
+                    ]);
+                }
+
+                if ($unit->status !== 'Tersedia' || $unit->kondisi !== 'Baik') {
+                    throw ValidationException::withMessages([
+                        'items' => "Unit alat {$unit->kode_inventaris} sedang tidak tersedia untuk dipinjam.",
+                    ]);
+                }
+
+                $demandAlat[$expectedJenisId] = ($demandAlat[$expectedJenisId] ?? 0) + 1;
+                $selectedAlats[] = [
+                    'jenis_alat_id' => $expectedJenisId,
+                    'unit_alat_id' => $unitId,
+                    'jumlah' => 1,
+                ];
+            }
+        }
+
+        foreach ($genericAlatCounts as $jenisId => $qty) {
+            $selectedAlats[] = [
+                'jenis_alat_id' => $jenisId,
+                'unit_alat_id' => null,
+                'jumlah' => $qty,
+            ];
+        }
 
         if ($paketCounts !== []) {
             $paketModels = PaketPraktikum::where('is_aktif', true)
@@ -427,7 +527,7 @@ class PeminjamPortalController extends Controller
             }
         }
 
-        return [$selectedPakets, $alatCounts, $bahanCounts];
+        return [$selectedPakets, $selectedAlats, $bahanCounts];
     }
 
     private function generateKodePeminjaman(): string

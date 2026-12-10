@@ -13,6 +13,7 @@ use App\Models\RincianPeminjaman;
 use App\Models\UnitAlat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PersetujuanPeminjamanTest extends TestCase
@@ -164,5 +165,115 @@ class PersetujuanPeminjamanTest extends TestCase
         $this->assertSame('Alat sedang dipakai kelas lain', $peminjaman->alasan_tolak);
         $this->assertSame('Tersedia', $unit1->status);
         $this->assertSame(5, $bahan->stok);
+    }
+
+    public function test_plp_bisa_upload_foto_bukti_serah_terima_saat_menyetujui(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$peminjaman] = $this->buatPengajuanDiajukan();
+
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        $fotoSerah = UploadedFile::fake()->createWithContent('serah.png', $pngBinary);
+
+        $this->actingAs($plp)->post(route('persetujuan.approve', $peminjaman), [
+            'kondisi_awal' => 'Baik',
+            'lengkap_awal' => '1',
+            'bersih_awal' => '1',
+            'gambar_serah' => $fotoSerah,
+        ])->assertRedirect(route('persetujuan.index'));
+
+        $peminjaman->refresh();
+        $this->assertNotNull($peminjaman->gambar_serah);
+        $this->assertStringStartsWith('uploads/peminjaman/', $peminjaman->gambar_serah);
+        $this->assertFileExists(public_path($peminjaman->gambar_serah));
+
+        $this->actingAs($plp)->get(route('peminjaman.aktif'))
+            ->assertOk()
+            ->assertSee($peminjaman->gambarSerahUrl());
+
+        $this->actingAs($plp)->get(route('pengembalian.index', ['open' => $peminjaman->id]))
+            ->assertOk()
+            ->assertSee($peminjaman->gambarSerahUrl());
+
+        Peminjaman::removeStoredFile($peminjaman->gambar_serah);
+    }
+
+    public function test_persetujuan_menyerahkan_unit_spesifik_sesuai_pilihan_peminjam(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$peminjaman, $unit1, , $rincianAlat] = $this->buatPengajuanDiajukan();
+
+        $unit1->update(['merek' => 'Mitutoyo']);
+        $unit2 = UnitAlat::create([
+            'kode_inventaris' => 'INV-ACC-02',
+            'merek' => 'Krisbow',
+            'jenis_alat_id' => $unit1->jenis_alat_id,
+            'area_id' => $unit1->area_id,
+            'kondisi' => 'Baik',
+            'status' => 'Tersedia',
+        ]);
+
+        $rincianAlat->update(['unit_alat_id' => $unit2->id]);
+
+        $this->actingAs($plp)->get(route('persetujuan.index'))
+            ->assertOk()
+            ->assertSee('INV-ACC-02')
+            ->assertSee('Krisbow');
+
+        $this->actingAs($plp)->post(route('persetujuan.approve', $peminjaman), [
+            'kondisi_awal' => 'Baik',
+            'lengkap_awal' => '1',
+            'bersih_awal' => '1',
+        ])->assertRedirect(route('persetujuan.index'));
+
+        $this->assertSame('Tersedia', $unit1->fresh()->status);
+        $this->assertSame('Dipinjam', $unit2->fresh()->status);
+        $this->assertDatabaseHas('serah_unit', [
+            'peminjaman_id' => $peminjaman->id,
+            'unit_alat_id' => $unit2->id,
+        ]);
+    }
+
+    public function test_plp_bisa_memilih_unit_saat_persetujuan_dan_menolak_unit_ganda(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$peminjaman, $unit1, , $rincianAlat] = $this->buatPengajuanDiajukan();
+
+        $unit2 = UnitAlat::create([
+            'kode_inventaris' => 'INV-ACC-02',
+            'merek' => 'Krisbow',
+            'jenis_alat_id' => $unit1->jenis_alat_id,
+            'area_id' => $unit1->area_id,
+            'kondisi' => 'Baik',
+            'status' => 'Tersedia',
+        ]);
+
+        $rincianAlat->update(['jumlah' => 2]);
+
+        $this->actingAs($plp)->post(route('persetujuan.approve', $peminjaman), [
+            'kondisi_awal' => 'Baik',
+            'unit_pilihan' => [
+                $rincianAlat->id => [$unit2->id, $unit2->id],
+            ],
+        ])->assertSessionHas('error');
+
+        $this->assertSame('Diajukan', $peminjaman->fresh()->status);
+
+        $rincianAlat->update(['jumlah' => 1]);
+
+        $this->actingAs($plp)->post(route('persetujuan.approve', $peminjaman), [
+            'kondisi_awal' => 'Baik',
+            'unit_pilihan' => [
+                $rincianAlat->id => [$unit2->id],
+            ],
+        ])->assertRedirect(route('persetujuan.index'));
+
+        $this->assertSame('Aktif', $peminjaman->fresh()->status);
+        $this->assertSame('Tersedia', $unit1->fresh()->status);
+        $this->assertSame('Dipinjam', $unit2->fresh()->status);
+        $this->assertDatabaseHas('serah_unit', [
+            'peminjaman_id' => $peminjaman->id,
+            'unit_alat_id' => $unit2->id,
+        ]);
     }
 }

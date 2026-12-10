@@ -114,16 +114,31 @@
                 @foreach ($loan->rincian as $item)
                   @php
                     $st = $eval['items'][$item->id] ?? ['tersedia' => 0, 'kurang' => true, 'units' => collect()];
+                    $thumbUrl = $itemGambarMap[$item->id] ?? null;
                   @endphp
                   <tr>
                     <td>
-                      @if ($item->tipe_item === 'alat')
-                        <strong>{{ $item->jenisAlat?->nama }}</strong>
-                        <div class="explorer-subtext">{{ $item->jenisAlat?->spesifikasi ?: '-' }}</div>
-                      @else
-                        <strong>{{ $item->bahanHabisPakai?->nama }}</strong>
-                        <div class="explorer-subtext">{{ $item->bahanHabisPakai?->spesifikasi ?: '-' }}</div>
-                      @endif
+                      <div class="item-media-row">
+                        @if ($thumbUrl)
+                          <img src="{{ $thumbUrl }}" alt="{{ $item->tipe_item === 'alat' ? $item->jenisAlat?->nama : $item->bahanHabisPakai?->nama }}" class="item-thumb-sm" />
+                        @endif
+                        <div>
+                          @if ($item->tipe_item === 'alat')
+                            <strong>{{ $item->jenisAlat?->nama }}</strong>
+                            <div class="explorer-subtext">{{ $item->jenisAlat?->spesifikasi ?: '-' }}</div>
+                            @if ($item->unitAlat)
+                              <div class="explorer-subtext">
+                                <span class="badge {{ ($st['requested_available'] ?? true) ? 'badge-info' : 'badge-warn' }}">
+                                  Unit diminta: {{ $item->unitAlat->kode_inventaris }}{{ $item->unitAlat->merek ? ' · ' . $item->unitAlat->merek : '' }}{{ ! ($st['requested_available'] ?? true) ? ' (tidak tersedia)' : '' }}
+                                </span>
+                              </div>
+                            @endif
+                          @else
+                            <strong>{{ $item->bahanHabisPakai?->nama }}</strong>
+                            <div class="explorer-subtext">{{ $item->bahanHabisPakai?->spesifikasi ?: '-' }}</div>
+                          @endif
+                        </div>
+                      </div>
                     </td>
                     <td>
                       @if ($item->tipe_item === 'alat')
@@ -175,6 +190,19 @@
                               @endforeach
                             </select>
                           </div>
+                          @if ($st['units']->isNotEmpty())
+                            <div class="field-group" style="flex:1; min-width:220px;">
+                              <label>Unit Spesifik (opsional)</label>
+                              <select name="unit_alat_id" class="select">
+                                <option value="">— Bebas / tentukan saat serah —</option>
+                                @foreach ($st['units'] as $unitOpt)
+                                  <option value="{{ $unitOpt->id }}" {{ $unitOpt->id === $item->unit_alat_id ? 'selected' : '' }}>
+                                    {{ $unitOpt->kode_inventaris }}{{ $unitOpt->merek ? ' · ' . $unitOpt->merek : '' }}{{ $unitOpt->lokasiLabel() ? ' · ' . $unitOpt->lokasiLabel() : '' }}
+                                  </option>
+                                @endforeach
+                              </select>
+                            </div>
+                          @endif
                         @endif
                         <div class="field-group" style="width:110px;">
                           <label>Jumlah</label>
@@ -196,9 +224,50 @@
             </div>
           @endif
 
-          <form method="POST" action="{{ route('persetujuan.approve', $loan) }}" class="card" style="margin-top:12px; padding:14px 16px;">
+          <form method="POST" action="{{ route('persetujuan.approve', $loan) }}" enctype="multipart/form-data" class="card" style="margin-top:12px; padding:14px 16px;">
             @csrf
             <div class="pkg-nested-title" style="margin-bottom:10px;">Pemeriksaan Awal &amp; Serah Unit</div>
+            @php
+              $alatRincianList = $loan->rincian->where('tipe_item', 'alat')->values();
+            @endphp
+            @if ($alatRincianList->isNotEmpty())
+              <div style="margin-bottom:12px;">
+                <div class="meta-note" style="margin-bottom:8px;">Pilih unit fisik yang diserahkan kepada peminjam (bisa disesuaikan merek/kodenya sebelum menyetujui):</div>
+                <div class="grid-2">
+                  @foreach ($alatRincianList as $alatItem)
+                    @php
+                      $stAlat = $eval['items'][$alatItem->id] ?? ['units' => collect()];
+                      $unitPool = $stAlat['units'] ?? collect();
+                      $slotDefaults = $defaultUnitSlots[$loan->id][$alatItem->id] ?? [];
+                    @endphp
+                    @for ($slotIdx = 0; $slotIdx < $alatItem->jumlah; $slotIdx++)
+                      @php
+                        $preselectedId = $slotDefaults[$slotIdx] ?? null;
+                      @endphp
+                      <div class="field-group">
+                        <label for="unit-serah-{{ $alatItem->id }}-{{ $slotIdx }}">
+                          {{ $alatItem->jenisAlat?->nama }}{{ $alatItem->jumlah > 1 ? ' #' . ($slotIdx + 1) : '' }}
+                          @if ($alatItem->unitAlat && $slotIdx === 0)
+                            <span class="meta-note">(diminta {{ $alatItem->unitAlat->kode_inventaris }})</span>
+                          @elseif ($alatItem->pilihanPaket?->paketPraktikum)
+                            <span class="meta-note">({{ $alatItem->pilihanPaket->paketPraktikum->nama }})</span>
+                          @endif
+                        </label>
+                        <select id="unit-serah-{{ $alatItem->id }}-{{ $slotIdx }}" name="unit_pilihan[{{ $alatItem->id }}][]" class="select" {{ $unitPool->isEmpty() ? 'disabled' : '' }}>
+                          @forelse ($unitPool as $uOpt)
+                            <option value="{{ $uOpt->id }}" {{ (int) $preselectedId === (int) $uOpt->id ? 'selected' : '' }}>
+                              {{ $uOpt->kode_inventaris }}{{ $uOpt->merek ? ' · ' . $uOpt->merek : '' }}{{ $uOpt->lokasiLabel() ? ' · ' . $uOpt->lokasiLabel() : '' }}
+                            </option>
+                          @empty
+                            <option value="">Tidak ada unit tersedia</option>
+                          @endforelse
+                        </select>
+                      </div>
+                    @endfor
+                  @endforeach
+                </div>
+              </div>
+            @endif
             <div class="grid-3" style="margin-bottom:10px;">
               <div class="field-group">
                 <label for="kondisi-awal-{{ $loan->id }}">Kondisi Awal Alat</label>
@@ -222,9 +291,15 @@
                 </select>
               </div>
             </div>
-            <div class="field-group" style="margin-bottom:12px;">
-              <label for="catatan-awal-{{ $loan->id }}">Catatan Serah Terima (opsional)</label>
-              <input id="catatan-awal-{{ $loan->id }}" name="catatan_awal" class="input" placeholder="Contoh: Unit sudah dicek bersama peminjam di loket PLP" />
+            <div class="grid-2" style="margin-bottom:12px;">
+              <div class="field-group">
+                <label for="catatan-awal-{{ $loan->id }}">Catatan Serah Terima (opsional)</label>
+                <input id="catatan-awal-{{ $loan->id }}" name="catatan_awal" class="input" placeholder="Contoh: Unit sudah dicek bersama peminjam di loket PLP" />
+              </div>
+              <div class="field-group">
+                <label for="gambar-serah-{{ $loan->id }}">Foto Bukti Serah Terima (opsional)</label>
+                <input id="gambar-serah-{{ $loan->id }}" type="file" name="gambar_serah" class="input" accept="image/*" />
+              </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="submit" class="btn btn-primary btn-sm" {{ $hasShortage ? 'disabled' : '' }}>

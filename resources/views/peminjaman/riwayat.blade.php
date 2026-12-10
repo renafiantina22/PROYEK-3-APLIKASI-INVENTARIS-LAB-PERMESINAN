@@ -88,6 +88,26 @@
                     @if ($loan->pengembalian?->catatan)
                       <p class="meta-note" style="margin:0 0 8px;">Catatan: {{ $loan->pengembalian->catatan }}</p>
                     @endif
+                    @if ($loan->gambarSerahUrl() || $loan->pengembalian?->gambarUrl())
+                      <div class="loan-photo-grid">
+                        @if ($loan->gambarSerahUrl())
+                          <div class="loan-photo-card">
+                            <span>Foto Serah Terima</span>
+                            <a href="{{ $loan->gambarSerahUrl() }}" target="_blank" rel="noopener">
+                              <img src="{{ $loan->gambarSerahUrl() }}" alt="Foto serah {{ $loan->kode_peminjaman }}" class="item-thumb-preview" />
+                            </a>
+                          </div>
+                        @endif
+                        @if ($loan->pengembalian?->gambarUrl())
+                          <div class="loan-photo-card">
+                            <span>Foto Pengembalian</span>
+                            <a href="{{ $loan->pengembalian->gambarUrl() }}" target="_blank" rel="noopener">
+                              <img src="{{ $loan->pengembalian->gambarUrl() }}" alt="Foto kembali {{ $loan->kode_peminjaman }}" class="item-thumb-preview" />
+                            </a>
+                          </div>
+                        @endif
+                      </div>
+                    @endif
                     <div class="table-wrap" style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md);">
                       <table>
                         <thead>
@@ -103,10 +123,22 @@
                             <tr>
                               <td>
                                 @if ($retItem->serahUnit?->unitAlat)
-                                  <strong>{{ $retItem->serahUnit->unitAlat->jenisAlat?->nama }}</strong>
-                                  <span class="meta-note">({{ $retItem->serahUnit->unitAlat->kode_inventaris }})</span>
+                                  <div class="item-media-row">
+                                    @if ($retItem->serahUnit->unitAlat->gambarUrl())
+                                      <img src="{{ $retItem->serahUnit->unitAlat->gambarUrl() }}" alt="{{ $retItem->serahUnit->unitAlat->jenisAlat?->nama }}" class="item-thumb-sm" />
+                                    @endif
+                                    <div>
+                                      <strong>{{ $retItem->serahUnit->unitAlat->jenisAlat?->nama }}</strong>
+                                      <span class="meta-note">({{ $retItem->serahUnit->unitAlat->kode_inventaris }})</span>
+                                    </div>
+                                  </div>
                                 @elseif ($retItem->rincianPeminjaman?->bahanHabisPakai)
-                                  <strong>{{ $retItem->rincianPeminjaman->bahanHabisPakai->nama }}</strong>
+                                  <div class="item-media-row">
+                                    @if ($retItem->rincianPeminjaman->bahanHabisPakai->gambarUrl())
+                                      <img src="{{ $retItem->rincianPeminjaman->bahanHabisPakai->gambarUrl() }}" alt="{{ $retItem->rincianPeminjaman->bahanHabisPakai->nama }}" class="item-thumb-sm" />
+                                    @endif
+                                    <strong>{{ $retItem->rincianPeminjaman->bahanHabisPakai->nama }}</strong>
+                                  </div>
                                 @else
                                   -
                                 @endif

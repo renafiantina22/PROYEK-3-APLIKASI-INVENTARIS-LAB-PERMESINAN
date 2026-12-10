@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,9 +14,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'waktu_kembali',
     'hasil',
     'catatan',
+    'gambar',
 ])]
 class Pengembalian extends Model
 {
+    use HasGambar;
+
     protected $table = 'pengembalian';
 
     protected function casts(): array

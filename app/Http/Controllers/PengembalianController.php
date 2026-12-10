@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Peminjaman;
+use App\Models\Pengembalian;
 use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -105,6 +106,7 @@ class PengembalianController extends Controller
 
         $validated = $request->validate([
             'catatan' => ['nullable', 'string', 'max:1000'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'unit' => ['nullable', 'array'],
             'unit.*.kondisi_kembali' => ['required_with:unit', Rule::in(['Baik', 'Rusak', 'Hilang'])],
             'unit.*.lengkap' => ['nullable', 'boolean'],
@@ -119,7 +121,15 @@ class PengembalianController extends Controller
             'bahan.*.catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        [$hasil, $damageReportsCreated] = $this->peminjamanService->completeReturn($peminjaman, $request->user(), $validated);
+        $gambarPath = Pengembalian::storeUploadedImage($request->file('gambar'), 'pengembalian');
+        $validated['gambar'] = $gambarPath;
+
+        try {
+            [$hasil, $damageReportsCreated] = $this->peminjamanService->completeReturn($peminjaman, $request->user(), $validated);
+        } catch (\Throwable $e) {
+            Pengembalian::removeStoredFile($gambarPath);
+            throw $e;
+        }
 
         $pesan = "Pengembalian {$peminjaman->kode_peminjaman} selesai ({$hasil}).";
         if ($damageReportsCreated > 0) {

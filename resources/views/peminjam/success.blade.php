@@ -80,13 +80,25 @@
           </thead>
           <tbody>
             @foreach ($peminjaman->rincian as $item)
+              @php
+                $thumbUrl = $itemGambarMap[$item->id] ?? null;
+                $itemNama = $item->tipe_item === 'alat' ? $item->jenisAlat?->nama : $item->bahanHabisPakai?->nama;
+              @endphp
               <tr>
                 <td>
-                  @if ($item->tipe_item === 'alat')
-                    <strong>{{ $item->jenisAlat?->nama }}</strong>
-                  @else
-                    <strong>{{ $item->bahanHabisPakai?->nama }}</strong>
-                  @endif
+                  <div class="item-media-row">
+                    @if ($thumbUrl)
+                      <img src="{{ $thumbUrl }}" alt="{{ $itemNama }}" class="item-thumb-sm" />
+                    @endif
+                    <div>
+                      <strong>{{ $itemNama }}</strong>
+                      @if ($item->unitAlat)
+                        <div class="pm-note">
+                          Unit {{ $item->unitAlat->kode_inventaris }}{{ $item->unitAlat->merek ? ' · ' . $item->unitAlat->merek : '' }}
+                        </div>
+                      @endif
+                    </div>
+                  </div>
                 </td>
                 <td>
                   @if ($item->tipe_item === 'alat')

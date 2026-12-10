@@ -14,7 +14,7 @@
 @endsection
 
 @section('content')
-  <form id="form-paket" method="POST" action="{{ $actionUrl }}" class="stack-16">
+  <form id="form-paket" method="POST" action="{{ $actionUrl }}" enctype="multipart/form-data" class="stack-16">
     @csrf
     @if ($isEdit)
       @method('PUT')
@@ -81,6 +81,20 @@
             placeholder="Penjelasan lengkap penggunaan paket praktikum"
           />
         </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px; align-items:start;">
+        <div class="field-group">
+          <label for="pkg-gambar">Foto Paket (opsional)</label>
+          <input id="pkg-gambar" type="file" name="gambar" class="input" accept="image/*" />
+          <span class="meta-note">Format JPG, PNG, atau WEBP maksimal 2 MB. Tampil di katalog peminjaman.</span>
+        </div>
+        @if ($paket->gambarUrl())
+          <div class="field-group">
+            <label>Foto Saat Ini</label>
+            <img src="{{ $paket->gambarUrl() }}" alt="{{ $paket->nama }}" class="item-thumb-preview" />
+          </div>
+        @endif
       </div>
 
       <div class="field-group" style="margin-bottom:12px;">
