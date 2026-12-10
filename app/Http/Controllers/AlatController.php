@@ -7,6 +7,7 @@ use App\Models\JenisAlat;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
 use App\Models\UnitAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ use Illuminate\View\View;
 
 class AlatController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(Request $request): View
     {
         $query = trim((string) $request->query('q', ''));
@@ -108,7 +111,7 @@ class AlatController extends Controller
 
         $validated = $request->validate(UnitAlat::creationRules());
 
-        $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
+        $jenisAlatId = $this->resolveJenisAlat($validated, $request);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
             (int) $validated['area_id'],
             ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
@@ -131,6 +134,11 @@ class AlatController extends Controller
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());
+        $unit->load('jenisAlat');
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan alat {$unit->kode_inventaris} ({$unit->jenisAlat?->nama}) di {$unit->lokasiLabel()}"
+        );
 
         $lokasiParams = array_filter([
             'area_id' => $areaId,
@@ -183,12 +191,15 @@ class AlatController extends Controller
         $unitAlat->load(['jenisAlat', 'area', 'lemari', 'rak']);
         $oldKode = $unitAlat->kode_inventaris;
         $oldNama = $unitAlat->jenisAlat?->nama;
+        $oldSpesifikasi = $unitAlat->jenisAlat?->spesifikasi;
         $oldMerek = $unitAlat->merek;
         $oldLocation = $unitAlat->lokasiLabel();
-        $oldKondisi = $unitAlat->kondisi;
         $oldStatus = $unitAlat->status;
+        $oldKondisi = $unitAlat->kondisi;
+        $oldCatatan = $unitAlat->catatan;
+        $oldGambar = $unitAlat->gambar;
 
-        $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
+        $jenisAlatId = $this->resolveJenisAlat($validated, $request);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
             (int) $validated['area_id'],
             ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
@@ -220,8 +231,11 @@ class AlatController extends Controller
         if ($oldNama !== $unitAlat->jenisAlat?->nama || $oldMerek !== $unitAlat->merek) {
             $changes[] = 'informasi alat diperbarui';
         }
+        if ($oldSpesifikasi !== $unitAlat->jenisAlat?->spesifikasi) {
+            $changes[] = 'spesifikasi alat diperbarui';
+        }
         if ($oldLocation !== $newLocation) {
-            $changes[] = "lokasi dipindah ke {$newLocation}";
+            $changes[] = "lokasi dipindah dari {$oldLocation} ke {$newLocation}";
         }
         if ($oldKondisi !== $unitAlat->kondisi) {
             $changes[] = "kondisi diubah ke {$unitAlat->kondisi}";
@@ -229,11 +243,21 @@ class AlatController extends Controller
         if ($oldStatus !== $unitAlat->status) {
             $changes[] = "status diubah ke {$unitAlat->status}";
         }
+        if ($oldCatatan !== $unitAlat->catatan) {
+            $changes[] = 'catatan alat diperbarui';
+        }
+        if ($oldGambar !== $unitAlat->gambar) {
+            $changes[] = 'gambar alat diperbarui';
+        }
         if ($changes !== []) {
             $unitAlat->recordHistory(
                 Auth::id(),
                 $oldLocation !== $newLocation ? 'Perubahan Lokasi' : 'Pembaruan Data',
                 ucfirst(implode(', ', $changes))
+            );
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Memperbarui alat {$oldKode}: " . implode('; ', $changes)
             );
         }
 
@@ -274,6 +298,7 @@ class AlatController extends Controller
 
         $kode = $unitAlat->kode_inventaris;
         $gambar = $unitAlat->gambar;
+        $nama = $unitAlat->jenisAlat?->nama;
         $lokasiParams = array_filter([
             'area_id' => $unitAlat->area_id,
             'lemari_id' => $unitAlat->lemari_id,
@@ -288,6 +313,10 @@ class AlatController extends Controller
         }
 
         UnitAlat::removeStoredFile($gambar);
+        $this->logAktivitasService->catat(
+            Auth::user(),
+            "Menghapus alat {$kode}" . ($nama ? " ({$nama})" : '')
+        );
 
         return redirect()->route('lokasi.index', $lokasiParams)
             ->with('success', "Unit alat {$kode} berhasil dihapus.");
@@ -301,5 +330,22 @@ class AlatController extends Controller
             'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
             'jenisAlats' => JenisAlat::orderBy('nama')->get(),
         ];
+    }
+
+    private function resolveJenisAlat(array $validated, Request $request): int
+    {
+        $inlineInput = in_array($validated['jenis_alat_id'] ?? null, [null, '', '__new__'], true);
+        $jenisBaru = $inlineInput ? JenisAlat::matchingFromInput($validated) === null : false;
+        $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
+
+        if ($jenisBaru) {
+            $jenisAlat = JenisAlat::findOrFail($jenisAlatId);
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Menambahkan jenis alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
+            );
+        }
+
+        return $jenisAlatId;
     }
 }

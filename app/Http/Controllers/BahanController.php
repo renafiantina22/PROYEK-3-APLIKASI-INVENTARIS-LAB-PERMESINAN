@@ -6,6 +6,7 @@ use App\Models\AreaPenyimpanan;
 use App\Models\BahanHabisPakai;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
+use App\Services\LogAktivitasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,8 @@ use Illuminate\View\View;
 
 class BahanController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(Request $request): View
     {
         $query = trim((string) $request->query('q', ''));
@@ -100,6 +103,10 @@ class BahanController extends Controller
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan barang {$bahan->kode} ({$bahan->nama}) dengan stok awal {$bahan->stok} {$bahan->satuan}"
+        );
 
         if ($request->input('action') === 'more') {
             return redirect()->route('bahan.create', array_filter([
@@ -126,6 +133,11 @@ class BahanController extends Controller
     public function update(Request $request, BahanHabisPakai $bahan): RedirectResponse
     {
         $validated = $request->validate(BahanHabisPakai::validationRules($bahan->id));
+        $dataSebelumnya = $bahan->only([
+            'kode', 'nama', 'merek', 'spesifikasi', 'satuan', 'sifat', 'stok', 'min_stok',
+            'area_id', 'lemari_id', 'rak_id', 'gambar',
+        ]);
+        $lokasiSebelumnya = $bahan->lokasiLabel();
 
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
             (int) $validated['area_id'],
@@ -151,6 +163,37 @@ class BahanController extends Controller
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
+        $bahan->load(['area', 'lemari', 'rak']);
+        $perubahan = [];
+        $labelPerubahan = [
+            'kode' => 'kode',
+            'nama' => 'nama',
+            'merek' => 'merek',
+            'spesifikasi' => 'spesifikasi',
+            'satuan' => 'satuan',
+            'sifat' => 'sifat pemakaian',
+            'min_stok' => 'batas minimum stok',
+        ];
+        foreach ($labelPerubahan as $kolom => $label) {
+            if ($dataSebelumnya[$kolom] !== $bahan->{$kolom}) {
+                $perubahan[] = "{$label} diperbarui";
+            }
+        }
+        if ($lokasiSebelumnya !== $bahan->lokasiLabel()) {
+            $perubahan[] = "lokasi dipindah dari {$lokasiSebelumnya} ke {$bahan->lokasiLabel()}";
+        }
+        if ((int) $dataSebelumnya['stok'] !== $bahan->stok) {
+            $perubahan[] = "stok diubah dari {$dataSebelumnya['stok']} menjadi {$bahan->stok} {$bahan->satuan}";
+        }
+        if ($dataSebelumnya['gambar'] !== $bahan->gambar) {
+            $perubahan[] = 'gambar barang diperbarui';
+        }
+        if ($perubahan !== []) {
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Memperbarui barang {$dataSebelumnya['kode']} ({$dataSebelumnya['nama']}): " . implode('; ', $perubahan)
+            );
+        }
 
         return redirect()->route('bahan.index')
             ->with('success', "Data barang {$bahan->nama} berhasil diperbarui.");
@@ -168,18 +211,25 @@ class BahanController extends Controller
                 ->with('error', "Jumlah pengurangan melebihi stok tersedia ({$bahan->stok} {$bahan->satuan}).");
         }
 
+        $stokSebelumnya = $bahan->stok;
         $bahan->adjustStock($validated['mode'], (int) $validated['jumlah']);
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Mengubah stok barang {$bahan->kode} ({$bahan->nama}): {$stokSebelumnya} menjadi {$bahan->stok} {$bahan->satuan} (" . ($validated['mode'] === 'masuk' ? 'stok masuk' : 'stok keluar') . ' ' . (int) $validated['jumlah'] . ' ' . $bahan->satuan . ')'
+        );
         $aksi = $validated['mode'] === 'masuk' ? 'ditambah' : 'dikurangi';
 
         return redirect()->back()
             ->with('success', "Stok {$bahan->nama} {$aksi} {$validated['jumlah']} {$bahan->satuan}.");
     }
 
-    public function destroy(BahanHabisPakai $bahan): RedirectResponse
+    public function destroy(Request $request, BahanHabisPakai $bahan): RedirectResponse
     {
         $nama = $bahan->nama;
+        $kode = $bahan->kode;
         BahanHabisPakai::removeStoredFile($bahan->gambar);
         $bahan->delete();
+        $this->logAktivitasService->catat($request->user(), "Menghapus barang {$kode} ({$nama})");
 
         return redirect()->route('bahan.index')
             ->with('success', "Barang {$nama} berhasil dihapus.");

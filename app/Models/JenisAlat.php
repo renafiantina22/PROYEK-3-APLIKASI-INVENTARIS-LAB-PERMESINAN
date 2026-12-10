@@ -48,6 +48,18 @@ class JenisAlat extends Model
         return $jenis->id;
     }
 
+    public static function matchingFromInput(array $validated): ?self
+    {
+        $nama = trim((string) ($validated['nama_alat'] ?? $validated['nama_jenis_baru'] ?? ''));
+        $kategori = (string) ($validated['kategori'] ?? 'Alat kecil');
+        $spesifikasi = trim((string) ($validated['spesifikasi'] ?? ''));
+
+        return self::whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)])
+            ->where('kategori', $kategori)
+            ->whereRaw("LOWER(COALESCE(spesifikasi, '')) = ?", [mb_strtolower($spesifikasi)])
+            ->first();
+    }
+
     private static function inferJenisUkur(string $nama, string $kategori): string
     {
         if ($kategori === 'Alat besar') {

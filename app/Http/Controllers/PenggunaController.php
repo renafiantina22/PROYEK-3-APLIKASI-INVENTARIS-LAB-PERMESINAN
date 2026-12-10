@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Kalab;
-use App\Models\LogAktivitas;
 use App\Models\Peminjam;
 use App\Models\PeranPengguna;
 use App\Models\PlpTeknisi;
@@ -60,7 +59,6 @@ class PenggunaController extends Controller
 
         return view('pengguna.index', [
             'users' => $users,
-            'logAktivitasTerbaru' => LogAktivitas::query()->latest('waktu')->limit(5)->get(),
             'tab' => $tab,
             'query' => $query,
             'status' => $status,
@@ -115,7 +113,7 @@ class PenggunaController extends Controller
             $this->syncSpecialization($created, $validated);
             $this->logAktivitasService->catat(
                 $request->user(),
-                'Menambahkan akun ' . $created->username . ' dengan peran ' . $created->tipe_akun
+                'Menambahkan akun ' . $created->username . ' dengan peran ' . $created->roleLabel()
             );
 
             return $created;
@@ -149,6 +147,11 @@ class PenggunaController extends Controller
         }
 
         $pengguna->load('peminjam');
+        $usernameSebelumnya = $pengguna->username;
+        $namaSebelumnya = $pengguna->name;
+        $roleSebelumnya = $pengguna->tipe_akun;
+        $labelRoleSebelumnya = $pengguna->roleLabel();
+        $statusSebelumnya = $pengguna->status;
         $isPeminjam = $request->input('tipe_akun') === 'peminjam';
 
         $rules = [
@@ -173,7 +176,7 @@ class PenggunaController extends Controller
         $validated = $request->validate($rules);
 
         try {
-            DB::transaction(function () use ($pengguna, $validated, $request) {
+            DB::transaction(function () use ($pengguna, $validated, $request, $usernameSebelumnya, $namaSebelumnya, $roleSebelumnya, $labelRoleSebelumnya, $statusSebelumnya) {
                 $peranId = PeranPengguna::where('kode', $validated['tipe_akun'])->value('id');
 
                 $payload = [
@@ -191,10 +194,29 @@ class PenggunaController extends Controller
 
                 $pengguna->update($payload);
                 $this->syncSpecialization($pengguna, $validated);
-                $this->logAktivitasService->catat(
-                    $request->user(),
-                    'Memperbarui data akun ' . $pengguna->username . ' dengan peran ' . $pengguna->tipe_akun
-                );
+                $pengguna->unsetRelation('peran');
+                $perubahan = [];
+                if ($roleSebelumnya !== $pengguna->tipe_akun) {
+                    $perubahan[] = "role berubah dari {$labelRoleSebelumnya} menjadi {$pengguna->roleLabel()}";
+                }
+                if ($namaSebelumnya !== $pengguna->name) {
+                    $perubahan[] = "nama berubah menjadi {$pengguna->name}";
+                }
+                if ($usernameSebelumnya !== $pengguna->username) {
+                    $perubahan[] = "username berubah menjadi {$pengguna->username}";
+                }
+                if ($statusSebelumnya !== $pengguna->status) {
+                    $perubahan[] = "status berubah menjadi {$pengguna->status}";
+                }
+                if (! empty($validated['password'])) {
+                    $perubahan[] = 'kata sandi diperbarui';
+                }
+                if ($perubahan !== []) {
+                    $this->logAktivitasService->catat(
+                        $request->user(),
+                        'Mengubah akun ' . $usernameSebelumnya . ': ' . implode('; ', $perubahan)
+                    );
+                }
             });
         } catch (QueryException) {
             return redirect()->back()

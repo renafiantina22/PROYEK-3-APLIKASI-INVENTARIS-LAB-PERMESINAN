@@ -110,35 +110,5 @@
       </div>
     </section>
 
-    <section class="card card-flush">
-      <div class="card-header-bar">
-        <h2 class="card-title">Log aktivitas terbaru</h2>
-        <a href="{{ route('log-aktivitas.index') }}" class="btn btn-outline btn-sm">Lihat semua</a>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Waktu</th>
-              <th>User</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            @forelse ($logAktivitasTerbaru as $log)
-              <tr>
-                <td>{{ $log->waktu?->format('d/m/Y H:i') ?? '-' }}</td>
-                <td>{{ $log->user_label }}</td>
-                <td>{{ $log->aksi }}</td>
-              </tr>
-            @empty
-              <tr>
-                <td colspan="3" class="inventory-empty-cell">Belum ada aktivitas yang tercatat.</td>
-              </tr>
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 @endsection

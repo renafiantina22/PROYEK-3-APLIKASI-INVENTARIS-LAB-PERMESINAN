@@ -8,6 +8,7 @@ use App\Models\JenisAlat;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
 use App\Models\UnitAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,8 @@ use Illuminate\View\View;
 
 class LokasiController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     public function index(Request $request): View|RedirectResponse
     {
         $query = trim((string) $request->query('q', ''));
@@ -195,7 +198,8 @@ class LokasiController extends Controller
             'keterangan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        AreaPenyimpanan::create($validated);
+        $area = AreaPenyimpanan::create($validated);
+        $this->logAktivitasService->catat($request->user(), "Menambahkan area penyimpanan {$area->kode}: {$area->nama}");
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Area penyimpanan berhasil ditambahkan.');
@@ -222,7 +226,12 @@ class LokasiController extends Controller
             'keterangan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        LemariPenyimpanan::create($validated);
+        $lemari = LemariPenyimpanan::create($validated);
+        $lemari->load('area');
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan lemari {$lemari->kode}: {$lemari->nama} di area {$lemari->area?->nama}"
+        );
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Lemari berhasil ditambahkan ke area.');
@@ -250,7 +259,12 @@ class LokasiController extends Controller
             'keterangan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        RakPenyimpanan::create($validated);
+        $rak = RakPenyimpanan::create($validated);
+        $rak->load('lemari.area');
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan rak {$rak->kode}: {$rak->nama} di {$rak->lemari?->area?->nama} › {$rak->lemari?->nama}"
+        );
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', 'Rak berhasil ditambahkan ke lemari.');
@@ -268,7 +282,16 @@ class LokasiController extends Controller
 
         $validated = $request->validate(UnitAlat::creationRules());
 
+        $inlineInput = in_array($validated['jenis_alat_id'] ?? null, [null, '', '__new__'], true);
+        $jenisBaru = $inlineInput ? JenisAlat::matchingFromInput($validated) === null : false;
         $jenisAlatId = JenisAlat::resolveOrCreateFromInput($validated);
+        if ($jenisBaru) {
+            $jenisAlat = JenisAlat::findOrFail($jenisAlatId);
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Menambahkan jenis alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
+            );
+        }
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
             (int) $validated['area_id'],
             ! empty($validated['lemari_id']) ? (int) $validated['lemari_id'] : null,
@@ -291,6 +314,11 @@ class LokasiController extends Controller
             'catatan' => $validated['catatan'] ?? null,
             'gambar' => $gambarPath,
         ], Auth::id());
+        $unit->load('jenisAlat');
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan alat {$unit->kode_inventaris} ({$unit->jenisAlat?->nama}) di {$unit->lokasiLabel()}"
+        );
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', "Unit alat {$unit->kode_inventaris} berhasil ditambahkan.");
@@ -324,6 +352,10 @@ class LokasiController extends Controller
         ]);
         $bahan->status = $bahan->hitungStatus();
         $bahan->save();
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan barang {$bahan->kode} ({$bahan->nama}) dengan stok awal {$bahan->stok} {$bahan->satuan}"
+        );
 
         return redirect()->route('lokasi.index', $this->returnParams($request))
             ->with('success', "Barang {$bahan->nama} berhasil disimpan.");
@@ -356,19 +388,25 @@ class LokasiController extends Controller
         ]);
 
         $area->update($validated);
+        if ($area->wasChanged()) {
+            $this->logAktivitasService->catat($request->user(), "Memperbarui area penyimpanan {$area->kode}: {$area->nama}");
+        }
 
         return redirect()->route('lokasi.index')
             ->with('success', 'Area penyimpanan berhasil diperbarui.');
     }
 
-    public function destroyArea(AreaPenyimpanan $area): RedirectResponse
+    public function destroyArea(Request $request, AreaPenyimpanan $area): RedirectResponse
     {
         if ($area->unitAlat()->exists() || $area->bahanHabisPakai()->exists()) {
             return redirect()->route('lokasi.index')
                 ->with('error', 'Area tidak dapat dihapus karena masih memiliki alat atau bahan.');
         }
 
+        $kode = $area->kode;
+        $nama = $area->nama;
         $area->delete();
+        $this->logAktivitasService->catat($request->user(), "Menghapus area penyimpanan {$kode}: {$nama}");
 
         return redirect()->route('lokasi.index')
             ->with('success', 'Area penyimpanan berhasil dihapus.');
@@ -404,12 +442,15 @@ class LokasiController extends Controller
         ]);
 
         $lemari->update($validated);
+        if ($lemari->wasChanged()) {
+            $this->logAktivitasService->catat($request->user(), "Memperbarui lemari {$lemari->kode}: {$lemari->nama}");
+        }
 
         return redirect()->route('lokasi.index', ['area_id' => $lemari->area_id])
             ->with('success', 'Lemari berhasil diperbarui.');
     }
 
-    public function destroyLemari(LemariPenyimpanan $lemari): RedirectResponse
+    public function destroyLemari(Request $request, LemariPenyimpanan $lemari): RedirectResponse
     {
         if ($lemari->unitAlat()->exists() || $lemari->bahanHabisPakai()->exists()) {
             return redirect()->route('lokasi.index', ['area_id' => $lemari->area_id])
@@ -417,7 +458,10 @@ class LokasiController extends Controller
         }
 
         $areaId = $lemari->area_id;
+        $kode = $lemari->kode;
+        $nama = $lemari->nama;
         $lemari->delete();
+        $this->logAktivitasService->catat($request->user(), "Menghapus lemari {$kode}: {$nama}");
 
         return redirect()->route('lokasi.index', ['area_id' => $areaId])
             ->with('success', 'Lemari berhasil dihapus.');
@@ -455,12 +499,15 @@ class LokasiController extends Controller
         ]);
 
         $rak->update($validated);
+        if ($rak->wasChanged()) {
+            $this->logAktivitasService->catat($request->user(), "Memperbarui rak {$rak->kode}: {$rak->nama}");
+        }
 
         return redirect()->route('lokasi.index', ['area_id' => $rak->lemari?->area_id, 'lemari_id' => $rak->lemari_id])
             ->with('success', 'Rak berhasil diperbarui.');
     }
 
-    public function destroyRak(RakPenyimpanan $rak): RedirectResponse
+    public function destroyRak(Request $request, RakPenyimpanan $rak): RedirectResponse
     {
         $rak->load('lemari');
 
@@ -471,7 +518,10 @@ class LokasiController extends Controller
 
         $areaId = $rak->lemari?->area_id;
         $lemariId = $rak->lemari_id;
+        $kode = $rak->kode;
+        $nama = $rak->nama;
         $rak->delete();
+        $this->logAktivitasService->catat($request->user(), "Menghapus rak {$kode}: {$nama}");
 
         return redirect()->route('lokasi.index', ['area_id' => $areaId, 'lemari_id' => $lemariId])
             ->with('success', 'Rak berhasil dihapus.');

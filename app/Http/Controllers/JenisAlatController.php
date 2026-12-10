@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\JenisAlat;
+use App\Services\LogAktivitasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -10,6 +11,8 @@ use Illuminate\View\View;
 
 class JenisAlatController extends Controller
 {
+    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+
     private const KATEGORI_OPTIONS = ['Alat besar', 'Alat kecil'];
 
     private const JENIS_UKUR_OPTIONS = ['Alat ukur', 'Alat tangan', 'Alat besar'];
@@ -59,6 +62,10 @@ class JenisAlatController extends Controller
         }
 
         $jenisAlat = JenisAlat::create($validated);
+        $this->logAktivitasService->catat(
+            $request->user(),
+            "Menambahkan jenis alat {$jenisAlat->kode}: {$jenisAlat->nama} ({$jenisAlat->kategori})"
+        );
 
         return redirect()->route('jenis-alat.index')
             ->with('success', "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.");
@@ -106,13 +113,26 @@ class JenisAlatController extends Controller
             $validated['kode'] = null;
         }
 
+        $dataSebelumnya = $jenisAlat->only(['kode', 'nama', 'kategori', 'jenis_ukur', 'spesifikasi']);
         $jenisAlat->update($validated);
+        if ($jenisAlat->wasChanged()) {
+            $perubahan = [];
+            foreach (['kode' => 'kode', 'nama' => 'nama', 'kategori' => 'kategori', 'jenis_ukur' => 'jenis ukur', 'spesifikasi' => 'spesifikasi'] as $kolom => $label) {
+                if ($dataSebelumnya[$kolom] !== $jenisAlat->{$kolom}) {
+                    $perubahan[] = "{$label} diperbarui";
+                }
+            }
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Memperbarui jenis alat {$jenisAlat->kode}: " . implode('; ', $perubahan)
+            );
+        }
 
         return redirect()->route('jenis-alat.index')
             ->with('success', "Jenis alat {$jenisAlat->nama} berhasil diperbarui.");
     }
 
-    public function destroy(JenisAlat $jenisAlat): RedirectResponse
+    public function destroy(Request $request, JenisAlat $jenisAlat): RedirectResponse
     {
         if ($jenisAlat->unitAlat()->exists()) {
             return redirect()->route('jenis-alat.index')
@@ -120,7 +140,10 @@ class JenisAlatController extends Controller
         }
 
         $nama = $jenisAlat->nama;
+        $kode = $jenisAlat->kode;
         $jenisAlat->delete();
+        $labelKode = $kode ? "{$kode}: " : '';
+        $this->logAktivitasService->catat($request->user(), "Menghapus jenis alat {$labelKode}{$nama}");
 
         return redirect()->route('jenis-alat.index')
             ->with('success', "Jenis alat {$nama} berhasil dihapus.");
