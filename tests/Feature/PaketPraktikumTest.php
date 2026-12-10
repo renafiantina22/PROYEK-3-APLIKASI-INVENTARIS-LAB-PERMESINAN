@@ -13,6 +13,7 @@ use App\Models\PilihanPaket;
 use App\Models\PlpTeknisi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PaketPraktikumTest extends TestCase
@@ -165,5 +166,56 @@ class PaketPraktikumTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('paket_praktikum', ['id' => $paket->id]);
+    }
+
+    public function test_plp_bisa_upload_ganti_dan_hapus_gambar_paket_praktikum(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$jenis, $bahan] = $this->buatMasterItem();
+
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        $fileAwal = UploadedFile::fake()->createWithContent('paket-awal.png', $pngBinary);
+
+        $this->actingAs($plp)->post(route('paket.store'), [
+            'kode' => 'PKG-IMG',
+            'nama' => 'Paket Dengan Gambar',
+            'is_aktif' => '1',
+            'gambar' => $fileAwal,
+            'komponen' => [
+                ['tipe_item' => 'alat', 'item_id' => $jenis->id, 'jumlah' => 1],
+            ],
+        ])->assertRedirect(route('paket.index'));
+
+        $paket = PaketPraktikum::where('kode', 'PKG-IMG')->firstOrFail();
+        $pathAwal = $paket->gambar;
+        $this->assertNotNull($pathAwal);
+        $this->assertStringStartsWith('uploads/paket/', $pathAwal);
+        $this->assertFileExists(public_path($pathAwal));
+
+        $this->actingAs($plp)->get(route('paket.index'))
+            ->assertOk()
+            ->assertSee($paket->gambarUrl());
+
+        $fileBaru = UploadedFile::fake()->createWithContent('paket-baru.png', $pngBinary);
+        $this->actingAs($plp)->put(route('paket.update', $paket), [
+            'kode' => 'PKG-IMG',
+            'nama' => 'Paket Gambar Baru',
+            'is_aktif' => '1',
+            'gambar' => $fileBaru,
+            'komponen' => [
+                ['tipe_item' => 'bahan', 'item_id' => $bahan->id, 'jumlah' => 2],
+            ],
+        ])->assertRedirect(route('paket.index'));
+
+        $paket->refresh();
+        $pathBaru = $paket->gambar;
+        $this->assertNotSame($pathAwal, $pathBaru);
+        $this->assertFileDoesNotExist(public_path($pathAwal));
+        $this->assertFileExists(public_path($pathBaru));
+
+        $this->actingAs($plp)->delete(route('paket.destroy', $paket))
+            ->assertRedirect(route('paket.index'));
+
+        $this->assertFileDoesNotExist(public_path($pathBaru));
     }
 }

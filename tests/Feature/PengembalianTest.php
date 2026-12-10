@@ -8,6 +8,7 @@ use App\Models\JenisAlat;
 use App\Models\LaporanKerusakan;
 use App\Models\Peminjam;
 use App\Models\Peminjaman;
+use App\Models\Pengembalian;
 use App\Models\PeranPengguna;
 use App\Models\PlpTeknisi;
 use App\Models\RincianPeminjaman;
@@ -15,6 +16,7 @@ use App\Models\SerahUnit;
 use App\Models\UnitAlat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PengembalianTest extends TestCase
@@ -254,5 +256,42 @@ class PengembalianTest extends TestCase
             ->assertOk()
             ->assertSee('No. Peminjaman Sumber')
             ->assertSee($peminjaman->kode_peminjaman);
+    }
+
+    public function test_plp_bisa_upload_foto_bukti_pengembalian_dan_tampil_di_riwayat(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$peminjaman, , , $serah1, $serah2, , , $rBahanUlang] = $this->buatPeminjamanAktif($plp);
+
+        $peminjaman->update(['gambar_serah' => 'images/dummy/paket-praktikum.svg']);
+
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        $fotoKembali = UploadedFile::fake()->createWithContent('kembali.png', $pngBinary);
+
+        $this->actingAs($plp)->post(route('pengembalian.store', $peminjaman), [
+            'catatan' => 'Dokumentasi pengembalian lengkap',
+            'gambar' => $fotoKembali,
+            'unit' => [
+                $serah1->id => ['kondisi_kembali' => 'Baik', 'lengkap' => '1', 'bersih' => '1'],
+                $serah2->id => ['kondisi_kembali' => 'Baik', 'lengkap' => '1', 'bersih' => '1'],
+            ],
+            'bahan' => [
+                $rBahanUlang->id => ['jumlah_kembali' => 2, 'kondisi_kembali' => 'Kembali, layak pakai'],
+            ],
+        ])->assertRedirect(route('pengembalian.index'));
+
+        $peminjaman->refresh()->load('pengembalian');
+        $gambarKembali = $peminjaman->pengembalian->gambar;
+
+        $this->assertNotNull($gambarKembali);
+        $this->assertStringStartsWith('uploads/pengembalian/', $gambarKembali);
+        $this->assertFileExists(public_path($gambarKembali));
+
+        $this->actingAs($plp)->get(route('peminjaman.riwayat'))
+            ->assertOk()
+            ->assertSee($peminjaman->gambarSerahUrl())
+            ->assertSee($peminjaman->pengembalian->gambarUrl());
+
+        Pengembalian::removeStoredFile($gambarKembali);
     }
 }

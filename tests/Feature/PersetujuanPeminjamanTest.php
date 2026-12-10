@@ -13,6 +13,7 @@ use App\Models\RincianPeminjaman;
 use App\Models\UnitAlat;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PersetujuanPeminjamanTest extends TestCase
@@ -164,5 +165,36 @@ class PersetujuanPeminjamanTest extends TestCase
         $this->assertSame('Alat sedang dipakai kelas lain', $peminjaman->alasan_tolak);
         $this->assertSame('Tersedia', $unit1->status);
         $this->assertSame(5, $bahan->stok);
+    }
+
+    public function test_plp_bisa_upload_foto_bukti_serah_terima_saat_menyetujui(): void
+    {
+        $plp = $this->buatUser('plp_teknisi');
+        [$peminjaman] = $this->buatPengajuanDiajukan();
+
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        $fotoSerah = UploadedFile::fake()->createWithContent('serah.png', $pngBinary);
+
+        $this->actingAs($plp)->post(route('persetujuan.approve', $peminjaman), [
+            'kondisi_awal' => 'Baik',
+            'lengkap_awal' => '1',
+            'bersih_awal' => '1',
+            'gambar_serah' => $fotoSerah,
+        ])->assertRedirect(route('persetujuan.index'));
+
+        $peminjaman->refresh();
+        $this->assertNotNull($peminjaman->gambar_serah);
+        $this->assertStringStartsWith('uploads/peminjaman/', $peminjaman->gambar_serah);
+        $this->assertFileExists(public_path($peminjaman->gambar_serah));
+
+        $this->actingAs($plp)->get(route('peminjaman.aktif'))
+            ->assertOk()
+            ->assertSee($peminjaman->gambarSerahUrl());
+
+        $this->actingAs($plp)->get(route('pengembalian.index', ['open' => $peminjaman->id]))
+            ->assertOk()
+            ->assertSee($peminjaman->gambarSerahUrl());
+
+        Peminjaman::removeStoredFile($peminjaman->gambar_serah);
     }
 }

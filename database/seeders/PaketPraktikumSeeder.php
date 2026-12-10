@@ -79,6 +79,7 @@ class PaketPraktikumSeeder extends Seeder
                     'keterangan' => $pkgData['keterangan'],
                     'deskripsi' => $pkgData['deskripsi'],
                     'is_aktif' => true,
+                    'gambar' => 'images/dummy/paket-praktikum.svg',
                 ]
             );
 

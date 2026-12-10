@@ -44,9 +44,16 @@
             @forelse ($pakets as $paket)
               <tr>
                 <td>
-                  <strong>{{ $paket->nama }}</strong>
-                  <div class="explorer-subtext">
-                    {{ $paket->kode ? $paket->kode . ' · ' : '' }}{{ $paket->keterangan ?: 'Tanpa keterangan singkat' }}
+                  <div class="item-media-row">
+                    @if ($paket->gambarUrl())
+                      <img src="{{ $paket->gambarUrl() }}" alt="{{ $paket->nama }}" class="item-thumb-sm" />
+                    @endif
+                    <div>
+                      <strong>{{ $paket->nama }}</strong>
+                      <div class="explorer-subtext">
+                        {{ $paket->kode ? $paket->kode . ' · ' : '' }}{{ $paket->keterangan ?: 'Tanpa keterangan singkat' }}
+                      </div>
+                    </div>
                   </div>
                 </td>
                 <td>

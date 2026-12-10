@@ -44,13 +44,22 @@ class PaketPraktikumController extends Controller
     public function store(Request $request): RedirectResponse
     {
         [$paketData, $komponenItems] = $this->validatePayload($request);
+        $uploadedPath = PaketPraktikum::storeUploadedImage($request->file('gambar'), 'paket');
+        if ($uploadedPath !== null) {
+            $paketData['gambar'] = $uploadedPath;
+        }
 
-        $paket = DB::transaction(function () use ($paketData, $komponenItems) {
-            $paket = PaketPraktikum::create($paketData);
-            $this->syncKomponen($paket, $komponenItems);
+        try {
+            $paket = DB::transaction(function () use ($paketData, $komponenItems) {
+                $paket = PaketPraktikum::create($paketData);
+                $this->syncKomponen($paket, $komponenItems);
 
-            return $paket;
-        });
+                return $paket;
+            });
+        } catch (\Throwable $e) {
+            PaketPraktikum::removeStoredFile($uploadedPath);
+            throw $e;
+        }
 
         return redirect()->route('paket.index')
             ->with('success', "Paket \"{$paket->nama}\" berhasil dibuat.");
@@ -66,11 +75,25 @@ class PaketPraktikumController extends Controller
     public function update(Request $request, PaketPraktikum $paket): RedirectResponse
     {
         [$paketData, $komponenItems] = $this->validatePayload($request, $paket);
+        $oldGambar = $paket->gambar;
+        $uploadedPath = PaketPraktikum::storeUploadedImage($request->file('gambar'), 'paket');
+        if ($uploadedPath !== null) {
+            $paketData['gambar'] = $uploadedPath;
+        }
 
-        DB::transaction(function () use ($paket, $paketData, $komponenItems) {
-            $paket->update($paketData);
-            $this->syncKomponen($paket, $komponenItems);
-        });
+        try {
+            DB::transaction(function () use ($paket, $paketData, $komponenItems) {
+                $paket->update($paketData);
+                $this->syncKomponen($paket, $komponenItems);
+            });
+        } catch (\Throwable $e) {
+            PaketPraktikum::removeStoredFile($uploadedPath);
+            throw $e;
+        }
+
+        if ($uploadedPath !== null && $oldGambar !== $uploadedPath) {
+            PaketPraktikum::removeStoredFile($oldGambar);
+        }
 
         return redirect()->route('paket.index')
             ->with('success', "Paket \"{$paket->nama}\" berhasil diperbarui.");
@@ -84,7 +107,9 @@ class PaketPraktikumController extends Controller
         }
 
         $nama = $paket->nama;
+        $gambar = $paket->gambar;
         $paket->delete();
+        PaketPraktikum::removeStoredFile($gambar);
 
         return redirect()->route('paket.index')
             ->with('success', "Paket \"{$nama}\" berhasil dihapus.");
@@ -183,6 +208,7 @@ class PaketPraktikumController extends Controller
             'keterangan' => ['nullable', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
             'is_aktif' => ['nullable', 'boolean'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'komponen' => ['required', 'array', 'min:1'],
             'komponen.*.tipe_item' => ['required', 'in:alat,bahan'],
             'komponen.*.item_id' => ['required', 'integer', 'min:1'],

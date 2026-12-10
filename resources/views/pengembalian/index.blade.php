@@ -65,7 +65,18 @@
             <div><span>Batas Kembali</span><strong>{{ $loan->tanggal_rencana_kembali->format('d/m/Y') }} {{ substr($loan->waktu_rencana_kembali, 0, 5) }}</strong></div>
           </div>
 
-          <form method="POST" action="{{ route('pengembalian.store', $loan) }}" class="stack-16" data-ret-form="{{ $loan->id }}">
+          @if ($loan->gambarSerahUrl())
+            <div class="loan-photo-grid">
+              <div class="loan-photo-card">
+                <span>Foto Bukti Serah Terima</span>
+                <a href="{{ $loan->gambarSerahUrl() }}" target="_blank" rel="noopener">
+                  <img src="{{ $loan->gambarSerahUrl() }}" alt="Foto serah {{ $loan->kode_peminjaman }}" class="item-thumb-preview" />
+                </a>
+              </div>
+            </div>
+          @endif
+
+          <form method="POST" action="{{ route('pengembalian.store', $loan) }}" enctype="multipart/form-data" class="stack-16" data-ret-form="{{ $loan->id }}">
             @csrf
 
             @if ($loan->serahUnit->isNotEmpty())
@@ -84,12 +95,19 @@
                     @foreach ($loan->serahUnit as $serah)
                       <tr>
                         <td>
-                          <strong>{{ $serah->unitAlat?->jenisAlat?->nama }}</strong>
-                          <div class="explorer-subtext">
-                            {{ $serah->unitAlat?->kode_inventaris }}
-                            @if ($serah->rincianPeminjaman?->pilihanPaket?->paketPraktikum)
-                              · {{ $serah->rincianPeminjaman->pilihanPaket->paketPraktikum->nama }}
+                          <div class="item-media-row">
+                            @if ($serah->unitAlat?->gambarUrl())
+                              <img src="{{ $serah->unitAlat->gambarUrl() }}" alt="{{ $serah->unitAlat?->jenisAlat?->nama }}" class="item-thumb-sm" />
                             @endif
+                            <div>
+                              <strong>{{ $serah->unitAlat?->jenisAlat?->nama }}</strong>
+                              <div class="explorer-subtext">
+                                {{ $serah->unitAlat?->kode_inventaris }}
+                                @if ($serah->rincianPeminjaman?->pilihanPaket?->paketPraktikum)
+                                  · {{ $serah->rincianPeminjaman->pilihanPaket->paketPraktikum->nama }}
+                                @endif
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td>
@@ -151,9 +169,16 @@
                       @endphp
                       <tr>
                         <td>
-                          <strong>{{ $bahan?->nama }}</strong>
-                          <div class="explorer-subtext">
-                            <span class="badge {{ $isReusable ? 'badge-cyan' : 'badge-warn' }}">{{ $bahan?->sifat ?? 'Sekali habis' }}</span>
+                          <div class="item-media-row">
+                            @if ($bahan?->gambarUrl())
+                              <img src="{{ $bahan->gambarUrl() }}" alt="{{ $bahan->nama }}" class="item-thumb-sm" />
+                            @endif
+                            <div>
+                              <strong>{{ $bahan?->nama }}</strong>
+                              <div class="explorer-subtext">
+                                <span class="badge {{ $isReusable ? 'badge-cyan' : 'badge-warn' }}">{{ $bahan?->sifat ?? 'Sekali habis' }}</span>
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td>{{ $item->jumlah }} {{ $bahan?->satuan }}</td>
@@ -199,15 +224,27 @@
               </div>
             @endif
 
-            <div class="field-group">
-              <label for="ret-catatan-{{ $loan->id }}">Catatan Pengembalian (opsional)</label>
-              <input
-                id="ret-catatan-{{ $loan->id }}"
-                type="text"
-                name="catatan"
-                class="input"
-                placeholder="Catatan kondisi keseluruhan atau tindak lanjut..."
-              />
+            <div class="grid-2">
+              <div class="field-group">
+                <label for="ret-catatan-{{ $loan->id }}">Catatan Pengembalian (opsional)</label>
+                <input
+                  id="ret-catatan-{{ $loan->id }}"
+                  type="text"
+                  name="catatan"
+                  class="input"
+                  placeholder="Catatan kondisi keseluruhan atau tindak lanjut..."
+                />
+              </div>
+              <div class="field-group">
+                <label for="ret-gambar-{{ $loan->id }}">Foto Bukti Pengembalian (opsional)</label>
+                <input
+                  id="ret-gambar-{{ $loan->id }}"
+                  type="file"
+                  name="gambar"
+                  class="input"
+                  accept="image/*"
+                />
+              </div>
             </div>
 
             <div class="card" style="padding:12px 14px;">

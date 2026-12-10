@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,9 +36,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'alasan_tolak',
     'diverifikasi_oleh',
     'diverifikasi_pada',
+    'gambar_serah',
 ])]
 class Peminjaman extends Model
 {
+    use HasGambar;
+
     protected $table = 'peminjaman';
 
     protected function casts(): array
@@ -83,5 +87,14 @@ class Peminjaman extends Model
     public function pengembalian(): HasOne
     {
         return $this->hasOne(Pengembalian::class, 'peminjaman_id');
+    }
+
+    public function gambarSerahUrl(): ?string
+    {
+        if (! $this->gambar_serah) {
+            return null;
+        }
+
+        return asset($this->gambar_serah);
     }
 }

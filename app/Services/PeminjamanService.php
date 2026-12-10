@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\BahanHabisPakai;
+use App\Models\JenisAlat;
 use App\Models\LaporanKerusakan;
+use App\Models\PaketPraktikum;
 use App\Models\Peminjaman;
 use App\Models\Pengembalian;
 use App\Models\RincianPengembalian;
@@ -15,6 +17,63 @@ use Illuminate\Validation\ValidationException;
 
 class PeminjamanService
 {
+    public function resolvePaketGambarUrl(?PaketPraktikum $paket): string
+    {
+        return $paket?->gambarUrl() ?? asset('images/dummy/paket-praktikum.svg');
+    }
+
+    public function resolveJenisAlatGambarUrl(?JenisAlat $jenisAlat): ?string
+    {
+        if (! $jenisAlat) {
+            return null;
+        }
+
+        $units = $jenisAlat->relationLoaded('unitAlat')
+            ? $jenisAlat->unitAlat
+            : $jenisAlat->unitAlat()->whereNotNull('gambar')->get(['id', 'jenis_alat_id', 'gambar', 'updated_at']);
+
+        $unitsWithImage = $units->filter(fn (UnitAlat $u) => filled($u->gambar));
+
+        $uploaded = $unitsWithImage
+            ->filter(fn (UnitAlat $u) => str_starts_with((string) $u->gambar, 'uploads/'))
+            ->sortByDesc('updated_at')
+            ->first();
+
+        if ($uploaded) {
+            return $uploaded->gambarUrl();
+        }
+
+        $firstUnit = $unitsWithImage->first();
+        if ($firstUnit) {
+            return $firstUnit->gambarUrl();
+        }
+
+        $fallback = match ($jenisAlat->jenis_ukur) {
+            'Alat besar' => 'images/dummy/mesin-besar.svg',
+            'Alat ukur' => 'images/dummy/alat-ukur.svg',
+            default => 'images/dummy/perkakas-tangan.svg',
+        };
+
+        return asset($fallback);
+    }
+
+    public function resolveBahanGambarUrl(?BahanHabisPakai $bahan): ?string
+    {
+        if (! $bahan) {
+            return null;
+        }
+
+        if ($bahan->gambarUrl()) {
+            return $bahan->gambarUrl();
+        }
+
+        $fallback = str_starts_with((string) $bahan->kode, 'BHN-')
+            ? 'images/dummy/bahan-logam.svg'
+            : 'images/dummy/bahan-konsumsi.svg';
+
+        return asset($fallback);
+    }
+
     public function syncStatusTerlambat(): int
     {
         $now = now();
@@ -41,6 +100,9 @@ class PeminjamanService
         $catatanAwal = filled($pemeriksaanAwal['catatan_awal'] ?? null)
             ? trim((string) $pemeriksaanAwal['catatan_awal'])
             : null;
+        $gambarSerah = filled($pemeriksaanAwal['gambar_serah'] ?? null)
+            ? (string) $pemeriksaanAwal['gambar_serah']
+            : null;
 
         return DB::transaction(function () use (
             $peminjaman,
@@ -49,7 +111,8 @@ class PeminjamanService
             $kondisiAwal,
             $lengkapAwal,
             $bersihAwal,
-            $catatanAwal
+            $catatanAwal,
+            $gambarSerah
         ) {
             $lockedLoan = Peminjaman::whereKey($peminjaman->id)
                 ->lockForUpdate()
@@ -128,12 +191,16 @@ class PeminjamanService
                 }
             }
 
-            $lockedLoan->update([
+            $updateLoan = [
                 'status' => 'Aktif',
                 'alasan_tolak' => null,
                 'diverifikasi_oleh' => $plpId,
                 'diverifikasi_pada' => $waktuSerah,
-            ]);
+            ];
+            if ($gambarSerah !== null) {
+                $updateLoan['gambar_serah'] = $gambarSerah;
+            }
+            $lockedLoan->update($updateLoan);
 
             return $allocatedCount;
         });
@@ -158,6 +225,7 @@ class PeminjamanService
                 'waktu_kembali' => now(),
                 'hasil' => 'Lengkap, baik',
                 'catatan' => filled($validated['catatan'] ?? null) ? trim((string) $validated['catatan']) : null,
+                'gambar' => filled($validated['gambar'] ?? null) ? (string) $validated['gambar'] : null,
             ]);
 
             $hasDamage = false;

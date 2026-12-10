@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['kode', 'nama', 'keterangan', 'deskripsi', 'is_aktif'])]
+#[Fillable(['kode', 'nama', 'keterangan', 'deskripsi', 'is_aktif', 'gambar'])]
 class PaketPraktikum extends Model
 {
+    use HasGambar;
+
     protected $table = 'paket_praktikum';
 
     protected function casts(): array

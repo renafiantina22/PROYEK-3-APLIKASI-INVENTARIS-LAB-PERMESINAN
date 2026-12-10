@@ -27,7 +27,9 @@ class PersetujuanPeminjamanController extends Controller
             ->with([
                 'peminjam',
                 'pilihanPaket.paketPraktikum',
-                'rincian.jenisAlat',
+                'rincian.jenisAlat.unitAlat' => fn ($q) => $q
+                    ->whereNotNull('gambar')
+                    ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
                 'rincian.bahanHabisPakai',
                 'rincian.pilihanPaket.paketPraktikum',
             ])
@@ -61,11 +63,16 @@ class PersetujuanPeminjamanController extends Controller
             ->get();
 
         $stockEvaluations = [];
+        $itemGambarMap = [];
         foreach ($pengajuanList as $loan) {
             $demandAlat = [];
             $demandBahan = [];
 
             foreach ($loan->rincian as $item) {
+                $itemGambarMap[$item->id] = $item->tipe_item === 'alat'
+                    ? $this->peminjamanService->resolveJenisAlatGambarUrl($item->jenisAlat)
+                    : $this->peminjamanService->resolveBahanGambarUrl($item->bahanHabisPakai);
+
                 if ($item->tipe_item === 'alat' && $item->jenis_alat_id) {
                     $demandAlat[$item->jenis_alat_id] = ($demandAlat[$item->jenis_alat_id] ?? 0) + $item->jumlah;
                 } elseif ($item->tipe_item === 'bahan' && $item->bahan_habis_pakai_id) {
@@ -115,6 +122,7 @@ class PersetujuanPeminjamanController extends Controller
         return view('persetujuan.index', [
             'pengajuanList' => $pengajuanList,
             'stockEvaluations' => $stockEvaluations,
+            'itemGambarMap' => $itemGambarMap,
             'jenisAlatOptions' => $jenisAlatOptions,
             'query' => $query,
             'openId' => $openId ?? $pengajuanList->first()?->id,
@@ -133,7 +141,10 @@ class PersetujuanPeminjamanController extends Controller
             'lengkap_awal' => ['nullable', 'boolean'],
             'bersih_awal' => ['nullable', 'boolean'],
             'catatan_awal' => ['nullable', 'string', 'max:255'],
+            'gambar_serah' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        $gambarSerah = Peminjaman::storeUploadedImage($request->file('gambar_serah'), 'peminjaman');
 
         try {
             $jumlahUnitDiserahkan = $this->peminjamanService->approveAndHandover($peminjaman, $request->user(), [
@@ -141,10 +152,16 @@ class PersetujuanPeminjamanController extends Controller
                 'lengkap_awal' => $request->has('lengkap_awal') ? $request->boolean('lengkap_awal') : true,
                 'bersih_awal' => $request->has('bersih_awal') ? $request->boolean('bersih_awal') : true,
                 'catatan_awal' => $validated['catatan_awal'] ?? null,
+                'gambar_serah' => $gambarSerah,
             ]);
         } catch (ValidationException $e) {
+            Peminjaman::removeStoredFile($gambarSerah);
+
             return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
                 ->with('error', collect($e->errors())->flatten()->first() ?? 'Peminjaman gagal disetujui.');
+        } catch (\Throwable $e) {
+            Peminjaman::removeStoredFile($gambarSerah);
+            throw $e;
         }
 
         return redirect()->route('persetujuan.index')

@@ -114,16 +114,24 @@
                 @foreach ($loan->rincian as $item)
                   @php
                     $st = $eval['items'][$item->id] ?? ['tersedia' => 0, 'kurang' => true, 'units' => collect()];
+                    $thumbUrl = $itemGambarMap[$item->id] ?? null;
                   @endphp
                   <tr>
                     <td>
-                      @if ($item->tipe_item === 'alat')
-                        <strong>{{ $item->jenisAlat?->nama }}</strong>
-                        <div class="explorer-subtext">{{ $item->jenisAlat?->spesifikasi ?: '-' }}</div>
-                      @else
-                        <strong>{{ $item->bahanHabisPakai?->nama }}</strong>
-                        <div class="explorer-subtext">{{ $item->bahanHabisPakai?->spesifikasi ?: '-' }}</div>
-                      @endif
+                      <div class="item-media-row">
+                        @if ($thumbUrl)
+                          <img src="{{ $thumbUrl }}" alt="{{ $item->tipe_item === 'alat' ? $item->jenisAlat?->nama : $item->bahanHabisPakai?->nama }}" class="item-thumb-sm" />
+                        @endif
+                        <div>
+                          @if ($item->tipe_item === 'alat')
+                            <strong>{{ $item->jenisAlat?->nama }}</strong>
+                            <div class="explorer-subtext">{{ $item->jenisAlat?->spesifikasi ?: '-' }}</div>
+                          @else
+                            <strong>{{ $item->bahanHabisPakai?->nama }}</strong>
+                            <div class="explorer-subtext">{{ $item->bahanHabisPakai?->spesifikasi ?: '-' }}</div>
+                          @endif
+                        </div>
+                      </div>
                     </td>
                     <td>
                       @if ($item->tipe_item === 'alat')
@@ -196,7 +204,7 @@
             </div>
           @endif
 
-          <form method="POST" action="{{ route('persetujuan.approve', $loan) }}" class="card" style="margin-top:12px; padding:14px 16px;">
+          <form method="POST" action="{{ route('persetujuan.approve', $loan) }}" enctype="multipart/form-data" class="card" style="margin-top:12px; padding:14px 16px;">
             @csrf
             <div class="pkg-nested-title" style="margin-bottom:10px;">Pemeriksaan Awal &amp; Serah Unit</div>
             <div class="grid-3" style="margin-bottom:10px;">
@@ -222,9 +230,15 @@
                 </select>
               </div>
             </div>
-            <div class="field-group" style="margin-bottom:12px;">
-              <label for="catatan-awal-{{ $loan->id }}">Catatan Serah Terima (opsional)</label>
-              <input id="catatan-awal-{{ $loan->id }}" name="catatan_awal" class="input" placeholder="Contoh: Unit sudah dicek bersama peminjam di loket PLP" />
+            <div class="grid-2" style="margin-bottom:12px;">
+              <div class="field-group">
+                <label for="catatan-awal-{{ $loan->id }}">Catatan Serah Terima (opsional)</label>
+                <input id="catatan-awal-{{ $loan->id }}" name="catatan_awal" class="input" placeholder="Contoh: Unit sudah dicek bersama peminjam di loket PLP" />
+              </div>
+              <div class="field-group">
+                <label for="gambar-serah-{{ $loan->id }}">Foto Bukti Serah Terima (opsional)</label>
+                <input id="gambar-serah-{{ $loan->id }}" type="file" name="gambar_serah" class="input" accept="image/*" />
+              </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="submit" class="btn btn-primary btn-sm" {{ $hasShortage ? 'disabled' : '' }}>

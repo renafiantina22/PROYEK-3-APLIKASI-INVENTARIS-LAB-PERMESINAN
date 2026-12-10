@@ -80,6 +80,14 @@
                       ({{ $loan->serahUnit->pluck('unitAlat.kode_inventaris')->filter()->implode(', ') }})
                     @endif
                   </div>
+                  @if ($loan->gambarSerahUrl())
+                    <div class="item-media-row" style="margin-top:6px;">
+                      <a href="{{ $loan->gambarSerahUrl() }}" target="_blank" rel="noopener">
+                        <img src="{{ $loan->gambarSerahUrl() }}" alt="Bukti serah {{ $loan->kode_peminjaman }}" class="item-thumb-sm" />
+                      </a>
+                      <a href="{{ $loan->gambarSerahUrl() }}" target="_blank" rel="noopener" class="meta-note">Foto serah terima</a>
+                    </div>
+                  @endif
                 </td>
                 <td style="white-space:nowrap;">{{ $loan->tanggal_pinjam->format('d/m/Y') }} {{ substr($loan->waktu_mulai, 0, 5) }}</td>
                 <td style="white-space:nowrap;">{{ $loan->tanggal_rencana_kembali->format('d/m/Y') }} {{ substr($loan->waktu_rencana_kembali, 0, 5) }}</td>

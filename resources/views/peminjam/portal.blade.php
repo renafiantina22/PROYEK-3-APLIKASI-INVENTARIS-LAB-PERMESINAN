@@ -168,6 +168,14 @@
         return '<span class="pm-badge pm-b-bad">' + esc(label) + '</span>';
       };
 
+      const thumbHtml = (imgUrl, altText, kind, badgeText, badgeClass) => {
+        const hasImg = Boolean(imgUrl);
+        return '<div class="pm-thumb' + (hasImg ? ' has-img' : '') + '" data-kind="' + esc(kind) + '">' +
+          (hasImg ? '<img src="' + esc(imgUrl) + '" alt="' + esc(altText) + '" class="pm-thumb-img" loading="lazy" />' : '') +
+          '<span class="pm-badge ' + badgeClass + ' pm-thumb-badge">' + esc(badgeText) + '</span>' +
+        '</div>';
+      };
+
       const demandAlat = (id) => {
         const key = String(id);
         let total = pm.alat[key] || 0;
@@ -451,7 +459,7 @@
             ps.map((p) => {
               const qty = pm.pk[String(p.id)] || 0;
               return '<div class="pm-item">' +
-                '<div class="pm-thumb" data-kind="paket"><span class="pm-badge pm-b-ok">Paket</span></div>' +
+                thumbHtml(p.gambar_url, p.nama, 'paket', 'Paket', 'pm-b-ok') +
                 '<b>' + esc(p.nama) + '</b>' +
                 '<span class="pm-muted">' + esc(p.keterangan) + '</span>' +
                 '<span class="pm-info">' + esc(p.info_label) + '</span>' +
@@ -470,7 +478,7 @@
               const qty = pm.alat[String(a.id)] || 0;
               const kind = a.jenis_ukur.toLowerCase().includes('ukur') ? 'ukur' : 'alat';
               return '<div class="pm-item">' +
-                '<div class="pm-thumb" data-kind="' + kind + '"><span class="pm-badge pm-b-blue">' + esc(a.jenis_ukur) + '</span></div>' +
+                thumbHtml(a.gambar_url, a.nama, kind, a.jenis_ukur, 'pm-b-blue') +
                 '<b>' + esc(a.nama) + '</b>' +
                 '<span class="pm-muted">' + esc(a.spesifikasi) + '</span>' +
                 '<span>Tersedia ' + a.stok + ' unit ' + badge(a.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
@@ -485,7 +493,7 @@
             bs.map((b) => {
               const qty = pm.bahan[String(b.id)] || 0;
               return '<div class="pm-item">' +
-                '<div class="pm-thumb" data-kind="bahan"><span class="pm-badge ' + (b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') + '">' + esc(b.sifat) + '</span></div>' +
+                thumbHtml(b.gambar_url, b.nama, 'bahan', b.sifat, b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') +
                 '<b>' + esc(b.nama) + '</b>' +
                 '<span class="pm-muted">' + esc(b.spesifikasi) + '</span>' +
                 '<span>Tersedia ' + b.stok + ' ' + esc(b.satuan) + ' ' + badge(b.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
@@ -605,17 +613,20 @@
         PAKET_LIST.forEach((p) => {
           const qty = pm.pk[String(p.id)] || 0;
           if (!qty) return;
-          itemRows.push('<tr><td><strong>' + esc(p.nama) + '</strong><div class="pm-note">Paket Praktikum · ' + esc(p.info_label) + '</div></td><td class="r">' + qty + ' paket</td><td>' + badge(paketStatus(p)) + '</td></tr>');
+          const img = p.gambar_url ? '<img src="' + esc(p.gambar_url) + '" alt="' + esc(p.nama) + '" class="item-thumb-sm" />' : '';
+          itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(p.nama) + '</strong><div class="pm-note">Paket Praktikum · ' + esc(p.info_label) + '</div></div></div></td><td class="r">' + qty + ' paket</td><td>' + badge(paketStatus(p)) + '</td></tr>');
         });
         ALAT_LIST.forEach((a) => {
           const qty = pm.alat[String(a.id)] || 0;
           if (!qty) return;
-          itemRows.push('<tr><td><strong>' + esc(a.nama) + '</strong><div class="pm-note">Alat · ' + esc(a.spesifikasi) + '</div></td><td class="r">' + qty + ' unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+          const img = a.gambar_url ? '<img src="' + esc(a.gambar_url) + '" alt="' + esc(a.nama) + '" class="item-thumb-sm" />' : '';
+          itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(a.nama) + '</strong><div class="pm-note">Alat · ' + esc(a.spesifikasi) + '</div></div></div></td><td class="r">' + qty + ' unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
         });
         BAHAN_LIST.forEach((b) => {
           const qty = pm.bahan[String(b.id)] || 0;
           if (!qty) return;
-          itemRows.push('<tr><td><strong>' + esc(b.nama) + '</strong><div class="pm-note">Bahan (' + esc(b.sifat) + ') · ' + esc(b.spesifikasi) + '</div></td><td class="r">' + qty + ' ' + esc(b.satuan) + '</td><td>' + badge(demandBahan(b.id) <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
+          const img = b.gambar_url ? '<img src="' + esc(b.gambar_url) + '" alt="' + esc(b.nama) + '" class="item-thumb-sm" />' : '';
+          itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(b.nama) + '</strong><div class="pm-note">Bahan (' + esc(b.sifat) + ') · ' + esc(b.spesifikasi) + '</div></div></div></td><td class="r">' + qty + ' ' + esc(b.satuan) + '</td><td>' + badge(demandBahan(b.id) <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
         });
 
         return '<main class="pm-wrap narrow">' +
@@ -772,10 +783,15 @@
               if (!p) return;
               const rows = p.komponen.map((k) => {
                 const kat = k.tipe_item === 'bahan' ? 'Bahan (' + k.sifat + ')' : 'Alat';
-                return '<tr><td>' + esc(k.nama) + '</td><td>' + esc(kat) + '</td><td>' + esc(k.spesifikasi) + '</td><td class="r">' + k.jumlah + ' ' + esc(k.satuan) + '</td></tr>';
+                const img = k.gambar_url ? '<img src="' + esc(k.gambar_url) + '" alt="' + esc(k.nama) + '" class="item-thumb-sm" />' : '';
+                return '<tr><td><div class="item-media-row">' + img + '<span>' + esc(k.nama) + '</span></div></td><td>' + esc(kat) + '</td><td>' + esc(k.spesifikasi) + '</td><td class="r">' + k.jumlah + ' ' + esc(k.satuan) + '</td></tr>';
               }).join('');
+              const previewImg = p.gambar_url
+                ? '<img src="' + esc(p.gambar_url) + '" alt="' + esc(p.nama) + '" class="pm-modal-thumb" />'
+                : '';
               openModal(
                 'Isi ' + p.nama,
+                previewImg +
                 '<p class="pm-muted" style="margin:0 0 10px;">' + esc(p.deskripsi || p.keterangan) + '</p>' +
                 '<div class="pm-scroll"><table class="pm-tbl"><thead><tr><th>Alat / Bahan</th><th>Kategori</th><th>Spesifikasi</th><th class="r">Jml</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
                 '<button type="button" class="pm-btn out sm" id="pm-modal-cancel">Tutup</button>' +
