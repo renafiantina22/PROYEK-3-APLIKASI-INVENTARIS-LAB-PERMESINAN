@@ -2120,6 +2120,12 @@ tbody tr:hover td {
   padding: 0.25rem 0;
 }
 
+.report-approval-stepper {
+  width: min(100%, 900px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-inline: auto;
+}
+
 .step-item {
   display: flex;
   flex-direction: column;

@@ -31,7 +31,7 @@
 
       <div class="stepper-box">
         <h3 class="card-title">Tahapan persetujuan laporan</h3>
-        <div class="stepper" aria-label="Tahapan laporan inventaris">
+        <div class="stepper report-approval-stepper" aria-label="Tahapan laporan inventaris">
           @foreach (['Dibuat Admin', 'Ditinjau Kalab', 'Keputusan Kalab'] as $index => $tahap)
             <div class="step-item {{ $tahapAktif >= $index + 1 ? 'step-active' : '' }}">
               <div class="step-circle">{{ $index + 1 }}</div>
