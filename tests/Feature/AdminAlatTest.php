@@ -40,7 +40,7 @@ class AdminAlatTest extends TestCase
             ->get(route('alat.index'))
             ->assertOk()
             ->assertSee('Master Jenis Alat')
-            ->assertSee('+ Tambah Unit Alat')
+            ->assertDontSee('+ Tambah Unit Alat')
             ->assertSee('Detail');
 
         $this->actingAs($admin)
@@ -68,7 +68,8 @@ class AdminAlatTest extends TestCase
             ->assertSee('Nama alat')
             ->assertSee('Jenis alat')
             ->assertSee('jenis_alat_id')
-            ->assertSee('+ Jenis alat baru (isi manual)')
+            ->assertSee('Pilih Jenis Alat')
+            ->assertSee('Tambah Jenis Alat Baru')
             ->assertDontSee('name="kondisi"', false);
     }
 

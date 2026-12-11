@@ -6,7 +6,6 @@
 @if (! $readOnly)
 @section('header_actions')
   <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
-  <a href="{{ route('alat.create') }}" class="btn btn-primary btn-sm">+ Tambah Unit Alat</a>
 @endsection
 @endif
 

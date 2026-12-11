@@ -4,7 +4,6 @@
       <h2 class="card-title">Daftar Unit Alat Terdaftar</h2>
       <p class="inventory-result-count">Total {{ $jenisAlat->unitAlat->count() }} unit masuk ke dalam jenis alat ini</p>
     </div>
-    <a href="{{ route('alat.create', ['jenis_alat_id' => $jenisAlat->id]) }}" class="btn btn-primary btn-sm">+ Tambah Unit Alat</a>
   </div>
 
   <div class="table-wrap inventory-scroll">

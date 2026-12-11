@@ -1,25 +1,27 @@
 @php
   $currentJenisId = old('jenis_alat_id', $selectedJenisAlatId ?? '__new__');
+  $selectedJenis = is_numeric($currentJenisId)
+      ? $jenisAlats->firstWhere('id', (int) $currentJenisId)
+      : null;
 @endphp
 
 <div class="field-group">
   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <label for="alat-jenis-id">Jenis alat <span class="req-star">*</span></label>
-    <a href="{{ route('jenis-alat.index') }}" class="explorer-crumb" style="font-size:12px;">Kelola Jenis</a>
+    <label for="alat-jenis-display">Jenis alat <span class="req-star">*</span></label>
+    <button type="button" id="btn-open-new-jenis" class="explorer-crumb" style="font-size:12px; background:none; border:0; padding:0; cursor:pointer;">+ Jenis Baru</button>
   </div>
-  <select id="alat-jenis-id" name="jenis_alat_id" class="select" required>
-    <option value="__new__" {{ (string) $currentJenisId === '__new__' ? 'selected' : '' }}>+ Jenis alat baru (isi manual)</option>
-    @foreach ($jenisAlats as $ja)
-      <option
-        value="{{ $ja->id }}"
-        data-nama="{{ $ja->nama }}"
-        data-kategori="{{ $ja->kategori }}"
-        data-ukur="{{ $ja->jenis_ukur }}"
-        data-spek="{{ $ja->spesifikasi ?? '' }}"
-        {{ (string) $currentJenisId === (string) $ja->id ? 'selected' : '' }}
-      >
-        {{ $ja->nama }}{{ $ja->spesifikasi ? ' — ' . \Illuminate\Support\Str::limit($ja->spesifikasi, 45) : '' }}
-      </option>
-    @endforeach
-  </select>
+  <input type="hidden" id="alat-jenis-id" name="jenis_alat_id" value="{{ $currentJenisId }}" />
+  <div style="display:flex; gap:6px; align-items:center;">
+    <input
+      id="alat-jenis-display"
+      type="text"
+      class="input input-readonly"
+      value="{{ $selectedJenis?->nama ?? '' }}"
+      placeholder="Pilih / cari jenis alat..."
+      readonly
+      style="cursor:pointer;"
+      title="{{ $selectedJenis?->nama ?? '' }}"
+    />
+    <button type="button" id="btn-open-jenis-picker" class="btn btn-outline btn-sm" style="white-space:nowrap;">Cari</button>
+  </div>
 </div>

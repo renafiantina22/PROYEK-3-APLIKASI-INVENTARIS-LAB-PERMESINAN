@@ -328,7 +328,7 @@ class AlatController extends Controller
             'allAreas' => AreaPenyimpanan::orderBy('nama')->get(),
             'allLemaris' => LemariPenyimpanan::orderBy('nama')->get(),
             'allRaks' => RakPenyimpanan::orderBy('nama')->get(),
-            'jenisAlats' => JenisAlat::orderBy('nama')->get(),
+            'jenisAlats' => JenisAlat::withCount('unitAlat')->orderBy('nama')->get(),
         ];
     }
 

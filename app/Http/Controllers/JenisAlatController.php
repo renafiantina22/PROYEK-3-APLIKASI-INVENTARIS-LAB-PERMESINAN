@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JenisAlat;
 use App\Services\LogAktivitasService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,7 @@ class JenisAlatController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
             'kode' => ['nullable', 'string', 'max:30', 'unique:jenis_alat,kode'],
@@ -66,6 +67,21 @@ class JenisAlatController extends Controller
             $request->user(),
             "Menambahkan jenis alat {$jenisAlat->kode}: {$jenisAlat->nama} ({$jenisAlat->kategori})"
         );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.",
+                'data' => [
+                    'id' => $jenisAlat->id,
+                    'kode' => $jenisAlat->kode,
+                    'nama' => $jenisAlat->nama,
+                    'kategori' => $jenisAlat->kategori,
+                    'jenis_ukur' => $jenisAlat->jenis_ukur,
+                    'spesifikasi' => $jenisAlat->spesifikasi,
+                    'unit_alat_count' => 0,
+                ],
+            ], 201);
+        }
 
         return redirect()->route('jenis-alat.index')
             ->with('success', "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.");
