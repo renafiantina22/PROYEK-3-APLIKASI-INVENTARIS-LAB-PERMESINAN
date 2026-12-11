@@ -16,6 +16,16 @@ class JenisAlat extends Model
         return $this->hasMany(UnitAlat::class, 'jenis_alat_id');
     }
 
+    public function komponenPaket(): HasMany
+    {
+        return $this->hasMany(KomponenPaket::class, 'jenis_alat_id');
+    }
+
+    public function rincianPeminjaman(): HasMany
+    {
+        return $this->hasMany(RincianPeminjaman::class, 'jenis_alat_id');
+    }
+
     public static function resolveOrCreateFromInput(array $validated): int
     {
         $selectedId = $validated['jenis_alat_id'] ?? null;

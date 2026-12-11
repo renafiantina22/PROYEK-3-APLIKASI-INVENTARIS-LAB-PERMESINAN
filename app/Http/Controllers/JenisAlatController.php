@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JenisAlat;
 use App\Services\LogAktivitasService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -150,14 +151,25 @@ class JenisAlatController extends Controller
 
     public function destroy(Request $request, JenisAlat $jenisAlat): RedirectResponse
     {
-        if ($jenisAlat->unitAlat()->exists()) {
+        if (
+            $jenisAlat->unitAlat()->exists()
+            || $jenisAlat->komponenPaket()->exists()
+            || $jenisAlat->rincianPeminjaman()->exists()
+        ) {
             return redirect()->route('jenis-alat.index')
-                ->with('error', 'Jenis alat tidak dapat dihapus karena masih memiliki unit alat terdaftar.');
+                ->with('error', 'Jenis alat tidak dapat dihapus karena masih terhubung dengan unit alat, paket praktikum, atau riwayat peminjaman.');
         }
 
         $nama = $jenisAlat->nama;
         $kode = $jenisAlat->kode;
-        $jenisAlat->delete();
+
+        try {
+            $jenisAlat->delete();
+        } catch (QueryException) {
+            return redirect()->route('jenis-alat.index')
+                ->with('error', 'Jenis alat tidak dapat dihapus karena masih digunakan oleh data terkait.');
+        }
+
         $labelKode = $kode ? "{$kode}: " : '';
         $this->logAktivitasService->catat($request->user(), "Menghapus jenis alat {$labelKode}{$nama}");
 

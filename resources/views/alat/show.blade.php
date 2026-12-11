@@ -6,9 +6,14 @@
 @section('header_actions')
   @php
     $lokasiUrl = route('lokasi.index', array_filter(['area_id' => $unit->area_id, 'lemari_id' => $unit->lemari_id, 'rak_id' => $unit->rak_id]));
+    $fromJenis = request()->query('from') === 'jenis-alat' && $unit->jenis_alat_id;
   @endphp
   @if ($canManage)
-    <a href="{{ $lokasiUrl }}" class="btn btn-back btn-sm">← Kembali ke Lokasi</a>
+    @if ($fromJenis)
+      <a href="{{ route('jenis-alat.show', $unit->jenis_alat_id) }}" class="btn btn-back btn-sm">← Kembali ke Daftar Unit</a>
+    @else
+      <a href="{{ $lokasiUrl }}" class="btn btn-back btn-sm">← Kembali ke Lokasi</a>
+    @endif
   @else
     @if (! $readOnly)
       <a href="{{ $lokasiUrl }}" class="btn btn-outline btn-sm">Lihat di Lokasi</a>

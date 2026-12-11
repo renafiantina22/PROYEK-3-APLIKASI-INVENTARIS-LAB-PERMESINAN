@@ -48,7 +48,8 @@ class AdminAlatTest extends TestCase
             ->assertOk()
             ->assertSee('Master Jenis Alat')
             ->assertSee('Daftar Jenis Alat')
-            ->assertDontSee('Daftar Unit Alat');
+            ->assertDontSee('Daftar Unit Alat')
+            ->assertDontSee('Hapus');
 
         $this->actingAs($admin)
             ->get(route('lokasi.index', ['area_id' => $area->id, 'tambah' => 'alat']))
@@ -162,6 +163,13 @@ class AdminAlatTest extends TestCase
             ->assertSee('Daftar Unit Alat Terdaftar')
             ->assertSee('INV-MK-01')
             ->assertDontSee('INV-KP-01');
+
+        $this->actingAs($admin)
+            ->delete(route('jenis-alat.destroy', $jenisTarget))
+            ->assertRedirect(route('jenis-alat.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('jenis_alat', ['id' => $jenisTarget->id]);
     }
 
     public function test_admin_bisa_menambah_dan_mengubah_unit_alat_langsung_tanpa_pilih_jenis_alat(): void

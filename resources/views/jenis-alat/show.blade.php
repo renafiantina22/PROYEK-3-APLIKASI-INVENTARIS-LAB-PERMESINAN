@@ -4,7 +4,6 @@
 @section('page_title', 'Daftar Unit: ' . $jenisAlat->nama)
 
 @section('header_actions')
-  <a href="{{ route('jenis-alat.edit', $jenisAlat) }}" class="btn btn-outline btn-sm">Ubah Jenis Alat</a>
   <a href="{{ route('jenis-alat.index') }}" class="btn btn-back btn-sm">← Kembali ke Jenis Alat</a>
 @endsection
 
@@ -24,7 +23,7 @@
             Kode: <span class="inv-code">{{ $jenisAlat->kode ?: '-' }}</span> · {{ $jenisAlat->kategori }} · {{ $jenisAlat->jenis_ukur }}
           </p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <span class="badge badge-neutral">Total: {{ $jenisAlat->unitAlat->count() }} unit</span>
           <span class="badge badge-ok">Tersedia: {{ $tersediaCount }}</span>
           <span class="badge badge-info">Dipinjam: {{ $dipinjamCount }}</span>
@@ -41,6 +40,11 @@
         <div><span>Kelompok</span><strong>{{ $jenisAlat->jenis_ukur }}</strong></div>
         <div><span>Spesifikasi</span><strong>{{ $jenisAlat->spesifikasi ?: '-' }}</strong></div>
         <div><span>Jumlah Unit</span><strong>{{ $jenisAlat->unitAlat->count() }} unit</strong></div>
+      </div>
+
+      <div style="border-top:1px solid var(--color-border); padding-top:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="meta-note">Perubahan nama, kategori, atau spesifikasi berlaku untuk seluruh unit pada jenis alat ini.</span>
+        <a href="{{ route('jenis-alat.edit', $jenisAlat) }}" class="btn btn-outline btn-sm">Ubah Jenis Alat</a>
       </div>
     </section>
 

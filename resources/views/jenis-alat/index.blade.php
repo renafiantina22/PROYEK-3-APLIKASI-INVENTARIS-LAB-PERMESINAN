@@ -119,17 +119,12 @@
                 <td>{{ $item->jenis_ukur }}</td>
                 <td>{{ $item->spesifikasi ?: '-' }}</td>
                 <td>
-                  <a href="{{ route('jenis-alat.show', $item) }}" class="explorer-crumb"><strong>{{ $item->unit_alat_count }}</strong> unit</a>
+                  <a href="{{ route('jenis-alat.show', $item) }}" class="explorer-crumb"><strong>{{ $item->unit_alat_count }}</strong>&nbsp;unit</a>
                 </td>
                 <td>
                   <div class="table-actions">
                     <a href="{{ route('jenis-alat.show', $item) }}" class="btn btn-outline btn-sm">Lihat Unit</a>
                     <a href="{{ route('jenis-alat.edit', $item) }}" class="btn btn-outline btn-sm">Edit</a>
-                    <form method="POST" action="{{ route('jenis-alat.destroy', $item) }}" onsubmit="return confirm('Hapus jenis alat ini?');">
-                      @csrf
-                      @method('DELETE')
-                      <button type="submit" class="btn btn-danger-outline btn-sm">Hapus</button>
-                    </form>
                   </div>
                 </td>
               </tr>
