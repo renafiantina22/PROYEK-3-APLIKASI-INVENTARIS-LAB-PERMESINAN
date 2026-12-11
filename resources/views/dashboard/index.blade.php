@@ -166,7 +166,9 @@
         <p class="mumtaz-greeting-sub">{{ $isKalab ? 'Ringkasan laporan inventaris resmi dan tindak lanjut kerusakan laboratorium.' : 'Ringkasan inventaris dan operasional Lab Permesinan untuk peran ' . $roleLabel . '.' }}</p>
       </div>
       <div class="dash-quick-bar">
-        <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
+        @unless ($isKalab)
+          <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
+        @endunless
         @if ($isPlp)
           @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
             <a href="{{ route('persetujuan.index') }}" class="btn btn-primary btn-sm">Persetujuan Peminjaman</a>
@@ -180,8 +182,6 @@
           @if (\Illuminate\Support\Facades\Route::has('kerusakan.create'))
             <a href="{{ route('kerusakan.create') }}" class="btn btn-outline btn-sm">Lapor Kerusakan</a>
           @endif
-        @elseif ($isKalab)
-          <span class="mumtaz-lab-pill">Lab Permesinan</span>
         @endif
       </div>
     </div>
