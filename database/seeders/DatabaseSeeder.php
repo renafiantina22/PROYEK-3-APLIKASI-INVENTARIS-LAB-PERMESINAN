@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             AkunAwalSeeder::class,
             InventarisAwalSeeder::class,
             PaketPraktikumSeeder::class,
+            OperasionalContohSeeder::class,
         ]);
     }
 }
