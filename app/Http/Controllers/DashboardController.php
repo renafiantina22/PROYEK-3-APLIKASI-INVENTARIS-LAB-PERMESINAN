@@ -145,6 +145,12 @@ class DashboardController extends Controller
     private function pendingLoans(): Collection
     {
         return Peminjaman::where('status', 'Diajukan')
+            ->with([
+                'pilihanPaket.paketPraktikum',
+                'rincian.jenisAlat',
+                'rincian.unitAlat.jenisAlat',
+                'rincian.bahanHabisPakai',
+            ])
             ->withCount('rincian')
             ->oldest('created_at')
             ->limit(5)
@@ -154,7 +160,14 @@ class DashboardController extends Controller
     private function activeLoansDueSoon(): Collection
     {
         return Peminjaman::whereIn('status', ['Aktif', 'Terlambat'])
+            ->with([
+                'pilihanPaket.paketPraktikum',
+                'rincian.jenisAlat',
+                'rincian.unitAlat.jenisAlat',
+                'rincian.bahanHabisPakai',
+            ])
             ->withCount('serahUnit')
+            ->orderByRaw("CASE WHEN status = 'Terlambat' THEN 0 ELSE 1 END")
             ->orderBy('tanggal_rencana_kembali')
             ->orderBy('waktu_rencana_kembali')
             ->limit(5)

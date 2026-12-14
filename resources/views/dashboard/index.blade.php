@@ -22,62 +22,38 @@
     if ($isPlp) {
         $statCards = [
             [
-                'label' => 'Pengajuan Peminjaman',
+                'label' => 'Menunggu Persetujuan',
                 'value' => $peminjamanStats['diajukan'],
-                'hint' => 'Menunggu persetujuan PLP',
+                'hint' => 'Permintaan peminjaman baru',
                 'accent' => 'stat-accent-blue',
+                'icon' => '<svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1"/><path d="m9 14 2 2 4-4"/></svg>',
                 'href' => \Illuminate\Support\Facades\Route::has('persetujuan.index') ? route('persetujuan.index') : null,
             ],
             [
-                'label' => 'Peminjaman Berjalan',
+                'label' => 'Sedang Dipinjam',
                 'value' => $peminjamanStats['aktif'],
-                'hint' => $peminjamanStats['terlambat'] . ' peminjaman terlambat',
+                'hint' => 'Transaksi berjalan di bengkel',
                 'accent' => 'stat-accent-violet',
+                'icon' => '<svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>',
                 'href' => \Illuminate\Support\Facades\Route::has('peminjaman.aktif')
                     ? route('peminjaman.aktif')
                     : (\Illuminate\Support\Facades\Route::has('pengembalian.index') ? route('pengembalian.index') : null),
             ],
             [
-                'label' => 'Perawatan Mendesak',
+                'label' => 'Melewati Batas Waktu',
+                'value' => $peminjamanStats['terlambat'],
+                'hint' => 'Prioritas pemeriksaan kembali',
+                'accent' => 'stat-accent-green',
+                'icon' => '<svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+                'href' => \Illuminate\Support\Facades\Route::has('pengembalian.index') ? route('pengembalian.index') : null,
+            ],
+            [
+                'label' => 'Perawatan Jatuh Tempo',
                 'value' => $perawatanStats['jatuhTempo'],
-                'hint' => 'Jatuh tempo atau segera dirawat',
+                'hint' => 'Mesin & instrumen terjadwal',
                 'accent' => 'stat-accent-orange',
+                'icon' => '<svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
                 'href' => \Illuminate\Support\Facades\Route::has('perawatan.jadwal.index') ? route('perawatan.jadwal.index', ['filter' => 'jatuh-tempo']) : null,
-            ],
-            [
-                'label' => 'Jadwal Terjadwal',
-                'value' => $perawatanStats['terjadwal'],
-                'hint' => 'Jadwal perawatan rutin',
-                'accent' => 'stat-accent-green',
-                'href' => \Illuminate\Support\Facades\Route::has('perawatan.jadwal.index') ? route('perawatan.jadwal.index', ['filter' => 'terjadwal']) : null,
-            ],
-            [
-                'label' => 'Laporan Kerusakan Aktif',
-                'value' => $kerusakanStats['aktif'],
-                'hint' => 'Dari total ' . $kerusakanStats['total'] . ' laporan',
-                'accent' => 'stat-accent-coral',
-                'href' => \Illuminate\Support\Facades\Route::has('kerusakan.index') ? route('kerusakan.index') : null,
-            ],
-            [
-                'label' => 'Unit Alat Tersedia',
-                'value' => $unitStats['tersedia'],
-                'hint' => 'Dari ' . $unitStats['total'] . ' unit (' . $unitStats['dipinjam'] . ' dipinjam)',
-                'accent' => 'stat-accent-blue',
-                'href' => route('alat.index', ['status' => 'Tersedia']),
-            ],
-            [
-                'label' => 'Alat Rusak / Tdk Tersedia',
-                'value' => $alatBermasalahCount,
-                'hint' => $unitStats['rusak'] . ' kondisi rusak',
-                'accent' => 'stat-accent-orange',
-                'href' => route('alat.index', ['status' => 'Tidak tersedia']),
-            ],
-            [
-                'label' => 'Stok Menipis & Habis',
-                'value' => $stokPerluPengadaan,
-                'hint' => $bahanStats['habis'] . ' habis · ' . $bahanStats['menipis'] . ' menipis',
-                'accent' => 'stat-accent-green',
-                'href' => route('bahan.index', ['status' => 'Stok menipis']),
             ],
         ];
     } elseif ($isKalab) {
@@ -163,40 +139,52 @@
     <div class="mumtaz-greeting-row">
       <div>
         <h2 class="mumtaz-greeting-title">Halo, {{ explode(',', $user->name)[0] }}!</h2>
-        <p class="mumtaz-greeting-sub">{{ $isKalab ? 'Ringkasan laporan inventaris resmi dan tindak lanjut kerusakan laboratorium.' : 'Ringkasan inventaris dan operasional Lab Permesinan untuk peran ' . $roleLabel . '.' }}</p>
+        <p class="mumtaz-greeting-sub">
+          @if ($isKalab)
+            Ringkasan laporan inventaris resmi dan tindak lanjut kerusakan laboratorium.
+          @elseif ($isPlp)
+            Ringkasan operasional peminjaman, pengembalian, dan jadwal perawatan alat.
+          @else
+            Ringkasan inventaris dan operasional Lab Permesinan untuk peran {{ $roleLabel }}.
+          @endif
+        </p>
       </div>
-      <div class="dash-quick-bar">
-        @unless ($isKalab)
-          <span class="mumtaz-lab-pill">{{ $roleLabel }} · Lab Permesinan</span>
-        @endunless
-        @if ($isPlp)
-          @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
-            <a href="{{ route('persetujuan.index') }}" class="btn btn-primary btn-sm">Persetujuan Peminjaman</a>
+      @unless ($isKalab)
+        <span class="mumtaz-lab-pill">
+          @if ($isPlp)
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Lab Permesinan</span>
+          @else
+            {{ $roleLabel }} · Lab Permesinan
           @endif
-          @if (\Illuminate\Support\Facades\Route::has('pengembalian.index'))
-            <a href="{{ route('pengembalian.index') }}" class="btn btn-outline btn-sm">Pengembalian</a>
-          @endif
-          @if (\Illuminate\Support\Facades\Route::has('perawatan.jadwal.index'))
-            <a href="{{ route('perawatan.jadwal.index') }}" class="btn btn-outline btn-sm">Jadwal Perawatan</a>
-          @endif
-          @if (\Illuminate\Support\Facades\Route::has('kerusakan.create'))
-            <a href="{{ route('kerusakan.create') }}" class="btn btn-outline btn-sm">Lapor Kerusakan</a>
-          @endif
-        @endif
-      </div>
+        </span>
+      @endunless
     </div>
 
-    <div class="dash-kpi-row {{ $isAdmin ? 'dash-kpi-row-3' : '' }}">
+    <div class="{{ $isPlp ? 'grid-4' : 'dash-kpi-row' }} {{ $isAdmin ? 'dash-kpi-row-3' : '' }}">
       @foreach ($statCards as $card)
         @if ($card['href'])
           <a href="{{ $card['href'] }}" class="stat-card stat-card-interactive stat-card-link {{ $card['accent'] }}">
-            <div class="stat-label"><span class="stat-label-text">{{ $card['label'] }}</span></div>
+            <div class="stat-label">
+              @if (! empty($card['icon']))
+                {!! $card['icon'] !!}
+              @endif
+              <span class="stat-label-text">{{ $card['label'] }}</span>
+              @if ($isPlp)
+                <svg class="stat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              @endif
+            </div>
             <div class="stat-value">{{ $card['value'] }}</div>
             <div class="stat-hint">{{ $card['hint'] }}</div>
           </a>
         @else
           <div class="stat-card {{ $card['accent'] }}">
-            <div class="stat-label"><span class="stat-label-text">{{ $card['label'] }}</span></div>
+            <div class="stat-label">
+              @if (! empty($card['icon']))
+                {!! $card['icon'] !!}
+              @endif
+              <span class="stat-label-text">{{ $card['label'] }}</span>
+            </div>
             <div class="stat-value">{{ $card['value'] }}</div>
             <div class="stat-hint">{{ $card['hint'] }}</div>
           </div>
@@ -434,93 +422,91 @@
         @endif
       </section>
     @elseif ($isPlp)
-      <section class="card card-flush">
-        <div class="card-header-bar">
-          <h2 class="card-title">Antrean Pengajuan Menunggu Persetujuan</h2>
-          @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
-            <a href="{{ route('persetujuan.index') }}" class="btn btn-outline btn-sm">Buka Persetujuan</a>
-          @endif
-        </div>
-        <div class="dash-table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Kode &amp; Peminjam</th>
-                <th>Jenis</th>
-                <th>Jadwal</th>
-                <th>Item</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              @forelse ($pengajuanMenunggu as $loan)
+      <div class="stack-16">
+        <div class="card">
+          <div class="card-head-between">
+            <h2 class="card-title">Permintaan Menunggu Persetujuan ({{ $peminjamanStats['diajukan'] }})</h2>
+            @if (\Illuminate\Support\Facades\Route::has('persetujuan.index'))
+              <a href="{{ route('persetujuan.index') }}" class="btn btn-outline btn-sm">Semua antrean</a>
+            @endif
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>
-                    <div><strong>{{ $loan->nama_peminjam }}</strong></div>
-                    <div class="meta-note">{{ $loan->kode_peminjaman }} · {{ $loan->nim_nip }}</div>
-                  </td>
-                  <td>{{ $loan->jenis_peminjaman }}</td>
-                  <td style="white-space:nowrap;">{{ $loan->tanggal_pinjam->format('d/m/Y') }} {{ substr($loan->waktu_mulai, 0, 5) }}</td>
-                  <td>{{ $loan->rincian_count }} item</td>
-                  <td>
-                    <a href="{{ route('persetujuan.index', ['open' => $loan->id]) }}" class="btn btn-primary btn-sm">Tinjau</a>
-                  </td>
+                  <th>Peminjam</th>
+                  <th>Isi</th>
+                  <th>Jadwal</th>
+                  <th>Aksi</th>
                 </tr>
-              @empty
-                <tr>
-                  <td colspan="5" class="inventory-empty-cell">Tidak ada pengajuan peminjaman yang menunggu persetujuan.</td>
-                </tr>
-              @endforelse
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @forelse ($pengajuanMenunggu as $loan)
+                  <tr>
+                    <td>
+                      <strong>{{ $loan->nama_peminjam }}</strong>
+                      @if ($loan->nama_kelompok && $loan->nama_kelompok !== 'Individu')
+                        <div class="meta-note">{{ $loan->nama_kelompok }}</div>
+                      @endif
+                    </td>
+                    <td>{{ $loan->ringkasanIsi() }}</td>
+                    <td style="white-space:nowrap;">{{ $loan->tanggal_pinjam->format('d/m/Y') }} {{ substr($loan->waktu_mulai, 0, 5) }}</td>
+                    <td>
+                      <a href="{{ route('persetujuan.index', ['open' => $loan->id]) }}" class="btn btn-primary btn-sm">Tinjau</a>
+                    </td>
+                  </tr>
+                @empty
+                  <tr>
+                    <td colspan="4" class="inventory-empty-cell">Tidak ada permintaan menunggu persetujuan.</td>
+                  </tr>
+                @endforelse
+              </tbody>
+            </table>
+          </div>
         </div>
-      </section>
 
-      <section class="card card-flush">
-        <div class="card-header-bar">
-          <h2 class="card-title">Peminjaman Berjalan &amp; Terlambat</h2>
-          @if (\Illuminate\Support\Facades\Route::has('peminjaman.aktif'))
-            <a href="{{ route('peminjaman.aktif') }}" class="btn btn-outline btn-sm">Lihat Semua</a>
-          @endif
-        </div>
-        <div class="dash-table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Kode &amp; Peminjam</th>
-                <th>Jenis</th>
-                <th>Batas Kembali</th>
-                <th>Unit</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              @forelse ($peminjamanAktifDekat as $loan)
-                <tr class="{{ $loan->status === 'Terlambat' ? 'row-late' : '' }}">
-                  <td>
-                    <div><strong>{{ $loan->nama_peminjam }}</strong></div>
-                    <div class="meta-note">{{ $loan->kode_peminjaman }} · {{ $loan->nim_nip }}</div>
-                  </td>
-                  <td>{{ $loan->jenis_peminjaman }}</td>
-                  <td style="white-space:nowrap;">{{ $loan->tanggal_rencana_kembali->format('d/m/Y') }} {{ substr($loan->waktu_rencana_kembali, 0, 5) }}</td>
-                  <td>{{ $loan->serah_unit_count }} unit</td>
-                  <td>
-                    <span class="badge {{ $loan->status === 'Terlambat' ? 'badge-danger' : 'badge-info' }}">{{ $loan->status }}</span>
-                  </td>
-                  <td>
-                    <a href="{{ route('pengembalian.index', ['open' => $loan->id]) }}" class="btn btn-outline btn-sm">Proses Kembali</a>
-                  </td>
-                </tr>
-              @empty
+        <div class="card">
+          <div class="card-head-between">
+            <h2 class="card-title">Perlu Dikembalikan ({{ $peminjamanStats['aktif'] }})</h2>
+            @if (\Illuminate\Support\Facades\Route::has('pengembalian.index'))
+              <a href="{{ route('pengembalian.index') }}" class="btn btn-outline btn-sm">Halaman kembali</a>
+            @endif
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td colspan="6" class="inventory-empty-cell">Tidak ada peminjaman aktif saat ini.</td>
+                  <th>Peminjam</th>
+                  <th>Batas</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
                 </tr>
-              @endforelse
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @forelse ($peminjamanAktifDekat as $loan)
+                  <tr class="{{ $loan->status === 'Terlambat' ? 'row-late' : '' }}">
+                    <td>
+                      <strong>{{ $loan->nama_peminjam }}</strong>
+                      <div class="meta-note">{{ $loan->ringkasanIsi() }}</div>
+                    </td>
+                    <td style="white-space:nowrap;">{{ $loan->tanggal_rencana_kembali->format('d/m/Y') }} {{ substr($loan->waktu_rencana_kembali, 0, 5) }}</td>
+                    <td>
+                      <span class="badge {{ $loan->status === 'Terlambat' ? 'badge-danger' : 'badge-info' }}">{{ $loan->status }}</span>
+                    </td>
+                    <td>
+                      <a href="{{ route('pengembalian.index', ['open' => $loan->id]) }}" class="btn btn-primary btn-sm">Proses</a>
+                    </td>
+                  </tr>
+                @empty
+                  <tr>
+                    <td colspan="4" class="inventory-empty-cell">Tidak ada peminjaman aktif yang perlu dikembalikan.</td>
+                  </tr>
+                @endforelse
+              </tbody>
+            </table>
+          </div>
         </div>
-      </section>
+      </div>
     @elseif ($isKalab)
       <section class="card card-flush">
         <div class="card-header-bar">

@@ -97,4 +97,47 @@ class Peminjaman extends Model
 
         return asset($this->gambar_serah);
     }
+
+    /**
+     * Ringkasan singkat paket dan item peminjaman untuk tampilan tabel ringkas.
+     */
+    public function ringkasanIsi(): string
+    {
+        $parts = [];
+
+        foreach ($this->pilihanPaket as $pilihan) {
+            $namaPaket = $pilihan->paketPraktikum?->nama;
+            if ($namaPaket) {
+                $parts[] = $pilihan->jumlah_paket > 1
+                    ? $namaPaket . ' ×' . $pilihan->jumlah_paket
+                    : $namaPaket;
+            }
+        }
+
+        $standaloneRincian = $this->pilihanPaket->isEmpty()
+            ? $this->rincian
+            : $this->rincian->whereNull('pilihan_paket_id');
+
+        foreach ($standaloneRincian as $item) {
+            $nama = $item->jenisAlat?->nama
+                ?? $item->unitAlat?->jenisAlat?->nama
+                ?? $item->bahanHabisPakai?->nama;
+
+            if ($nama) {
+                $parts[] = $item->jumlah > 1 ? $nama . ' ×' . $item->jumlah : $nama;
+            }
+        }
+
+        if ($parts === []) {
+            return $this->rincian->isNotEmpty()
+                ? $this->rincian->count() . ' item'
+                : ($this->kode_peminjaman ?: '-');
+        }
+
+        if (count($parts) > 3) {
+            return implode(', ', array_slice($parts, 0, 3)) . ' +' . (count($parts) - 3) . ' lainnya';
+        }
+
+        return implode(', ', $parts);
+    }
 }
