@@ -2,7 +2,7 @@
   <div class="inventory-card-head">
     <div>
       <h2 class="card-title">Daftar Unit Alat Terdaftar</h2>
-      <p id="jenis-unit-count" class="inventory-result-count">Total {{ $jenisAlat->unitAlat->count() }} unit masuk ke dalam jenis alat ini</p>
+      <p id="jenis-unit-count" class="inventory-result-count">Total {{ $jenisAlat->unitAlat->count() }} unit masuk ke dalam katalog alat ini</p>
     </div>
     @if ($jenisAlat->unitAlat->isNotEmpty())
       <div style="min-width:240px; max-width:340px; width:100%;">
@@ -44,12 +44,7 @@
           @endphp
           <tr data-unit-search="{{ $searchHaystack }}">
             <td>
-              <div class="item-media-row">
-                @if ($unit->gambarUrl())
-                  <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->kode_inventaris }}" class="item-thumb-sm" />
-                @endif
-                <span class="inv-tag">{{ $unit->kode_inventaris }}</span>
-              </div>
+              <span class="inv-tag">{{ $unit->kode_inventaris }}</span>
             </td>
             <td>{{ $unit->merek ?: '-' }}</td>
             <td>
@@ -74,7 +69,7 @@
         @empty
           <tr>
             <td colspan="7" class="inventory-empty-cell">
-              Belum ada unit alat yang masuk ke dalam jenis alat ini.
+              Belum ada unit alat yang masuk ke dalam katalog alat ini.
             </td>
           </tr>
         @endforelse
@@ -105,8 +100,8 @@
           });
           if (countEl) {
             countEl.textContent = q
-              ? `Menampilkan ${visible} dari ${total} unit pada jenis alat ini`
-              : `Total ${total} unit masuk ke dalam jenis alat ini`;
+              ? `Menampilkan ${visible} dari ${total} unit pada katalog alat ini`
+              : `Total ${total} unit masuk ke dalam katalog alat ini`;
           }
         });
       })();

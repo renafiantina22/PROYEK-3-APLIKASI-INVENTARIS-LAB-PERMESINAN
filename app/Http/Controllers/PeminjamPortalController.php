@@ -38,9 +38,7 @@ class PeminjamPortalController extends Controller
 
         $pakets = PaketPraktikum::where('is_aktif', true)
             ->with([
-                'komponen.jenisAlat.unitAlat' => fn ($q) => $q
-                    ->whereNotNull('gambar')
-                    ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
+                'komponen.jenisAlat',
                 'komponen.bahanHabisPakai',
             ])
             ->orderBy('nama')
@@ -145,7 +143,7 @@ class PeminjamPortalController extends Controller
                     'status' => $u->status,
                     'catatan' => $u->catatan ?: '',
                     'tersedia' => $u->status === 'Tersedia' && $u->kondisi === 'Baik',
-                    'gambar_url' => $u->gambarUrl() ?? $fallbackUrl,
+                    'gambar_url' => $fallbackUrl,
                 ])
                 ->values();
 
@@ -300,17 +298,15 @@ class PeminjamPortalController extends Controller
 
         $peminjaman->load([
             'pilihanPaket.paketPraktikum',
-            'rincian.unitAlat',
-            'rincian.jenisAlat.unitAlat' => fn ($q) => $q
-                ->whereNotNull('gambar')
-                ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
+            'rincian.unitAlat.jenisAlat',
+            'rincian.jenisAlat',
             'rincian.bahanHabisPakai',
         ]);
 
         $itemGambarMap = [];
         foreach ($peminjaman->rincian as $rincian) {
             $itemGambarMap[$rincian->id] = $rincian->tipe_item === 'alat'
-                ? ($rincian->unitAlat?->gambarUrl() ?? $this->peminjamanService->resolveJenisAlatGambarUrl($rincian->jenisAlat))
+                ? $this->peminjamanService->resolveJenisAlatGambarUrl($rincian->jenisAlat ?? $rincian->unitAlat?->jenisAlat)
                 : $this->peminjamanService->resolveBahanGambarUrl($rincian->bahanHabisPakai);
         }
 

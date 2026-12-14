@@ -109,9 +109,11 @@
           <div class="check-card-grid">
             @foreach ($opsiBagian as $bagian)
               @if ($bagian === 'Lainnya')
-                <label class="check-card {{ in_array($bagian, $bagianTerpilih, true) ? 'checked' : '' }}" style="gap:8px;">
-                  <input type="checkbox" name="bagian_rusak[]" value="Lainnya" data-lk-part @checked(in_array('Lainnya', $bagianTerpilih, true)) />
-                  <span style="white-space:nowrap;">Lainnya:</span>
+                <div class="check-card {{ in_array($bagian, $bagianTerpilih, true) ? 'checked' : '' }}" style="gap:8px;">
+                  <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; margin:0; font-weight:inherit;">
+                    <input type="checkbox" name="bagian_rusak[]" value="Lainnya" data-lk-part @checked(in_array('Lainnya', $bagianTerpilih, true)) />
+                    <span style="white-space:nowrap;">Lainnya:</span>
+                  </label>
                   <input
                     type="text"
                     id="lk-part-other"
@@ -121,7 +123,7 @@
                     aria-label="Sebutkan bagian lain yang rusak"
                     style="flex:1; min-width:0; border:none; border-bottom:1.5px dotted var(--color-border-strong); background:transparent; font-family:inherit; font-size:13px; color:inherit; padding:1px 4px;"
                   />
-                </label>
+                </div>
               @else
                 <label class="check-card {{ in_array($bagian, $bagianTerpilih, true) ? 'checked' : '' }}">
                   <input type="checkbox" name="bagian_rusak[]" value="{{ $bagian }}" data-lk-part @checked(in_array($bagian, $bagianTerpilih, true)) />

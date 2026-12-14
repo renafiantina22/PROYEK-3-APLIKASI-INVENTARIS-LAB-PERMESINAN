@@ -28,33 +28,11 @@ class PeminjamanService
             return null;
         }
 
-        $units = $jenisAlat->relationLoaded('unitAlat')
-            ? $jenisAlat->unitAlat
-            : $jenisAlat->unitAlat()->whereNotNull('gambar')->get(['id', 'jenis_alat_id', 'gambar', 'updated_at']);
-
-        $unitsWithImage = $units->filter(fn (UnitAlat $u) => filled($u->gambar));
-
-        $uploaded = $unitsWithImage
-            ->filter(fn (UnitAlat $u) => str_starts_with((string) $u->gambar, 'uploads/'))
-            ->sortByDesc('updated_at')
-            ->first();
-
-        if ($uploaded) {
-            return $uploaded->gambarUrl();
+        if ($jenisAlat->gambarUrl()) {
+            return $jenisAlat->gambarUrl();
         }
 
-        $firstUnit = $unitsWithImage->first();
-        if ($firstUnit) {
-            return $firstUnit->gambarUrl();
-        }
-
-        $fallback = match ($jenisAlat->jenis_ukur) {
-            'Alat besar' => 'images/dummy/mesin-besar.svg',
-            'Alat ukur' => 'images/dummy/alat-ukur.svg',
-            default => 'images/dummy/perkakas-tangan.svg',
-        };
-
-        return asset($fallback);
+        return asset(JenisAlat::defaultGambarPath($jenisAlat->jenis_ukur, $jenisAlat->kategori));
     }
 
     public function resolveBahanGambarUrl(?BahanHabisPakai $bahan): ?string
@@ -187,7 +165,7 @@ class PeminjamanService
                         $unit = $lockedUnits->get($uid);
                         if (! $unit || (int) $unit->jenis_alat_id !== (int) $rincian->jenis_alat_id) {
                             throw ValidationException::withMessages([
-                                'stok' => "Unit alat yang dipilih untuk {$namaAlat} tidak sesuai dengan jenis alatnya.",
+                                'stok' => "Unit alat yang dipilih untuk {$namaAlat} tidak sesuai dengan katalog alatnya.",
                             ]);
                         }
 

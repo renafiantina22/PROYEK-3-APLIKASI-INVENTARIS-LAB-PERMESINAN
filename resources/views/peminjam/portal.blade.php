@@ -773,6 +773,13 @@
         realForm.submit();
       };
 
+      const syncFieldsFromDom = () => {
+        appEl.querySelectorAll('[data-pm-field]').forEach((el) => {
+          const key = el.getAttribute('data-pm-field');
+          if (key) pm.F[key] = el.value;
+        });
+      };
+
       const render = (keepSearchFocus = false) => {
         syncStepPills();
         if (pm.step === 'identitas') appEl.innerHTML = renderIdentitas();
@@ -782,16 +789,18 @@
 
         appEl.querySelectorAll('[data-pm-field]').forEach((el) => {
           const key = el.getAttribute('data-pm-field');
-          const evt = el.tagName === 'SELECT' ? 'change' : 'input';
-          el.addEventListener(evt, () => {
+          const syncField = () => {
             pm.F[key] = el.value;
             delete pm.errs[key];
-          });
+          };
+          el.addEventListener('input', syncField);
+          el.addEventListener('change', syncField);
         });
 
         if (pm.step === 'identitas') {
           document.getElementById('pm-identity-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
+            syncFieldsFromDom();
             const errs = {};
             if (!pm.F.nama_peminjam.trim()) errs.nama_peminjam = 'Wajib diisi';
             if (!pm.F.nim_nip.trim()) errs.nim_nip = 'Wajib diisi';
@@ -922,6 +931,7 @@
             let modalErr = '';
 
             const renderUnitModal = () => {
+              const prevGridScroll = modalBody.querySelector('.pm-unit-grid')?.scrollTop || 0;
               const unitCards = (a.units || []).map((u) => {
                 const uid = String(u.id);
                 const isSel = draft.has(uid);
@@ -954,6 +964,9 @@
                 '<button type="button" class="pm-btn out sm" id="pm-unit-cancel">Batal</button>' +
                 '<button type="button" class="pm-btn sm" id="pm-unit-save">Simpan Pilihan (' + draft.size + ')</button>'
               );
+
+              const nextGrid = modalBody.querySelector('.pm-unit-grid');
+              if (nextGrid && prevGridScroll > 0) nextGrid.scrollTop = prevGridScroll;
 
               modalBody.querySelectorAll('[data-toggle-unit-card]').forEach((card) => {
                 card.addEventListener('click', () => {
@@ -1106,6 +1119,7 @@
 
           document.getElementById('pm-schedule-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
+            syncFieldsFromDom();
             const F = pm.F;
             const errs = {};
             const jIdx = JENIS_OPTIONS.indexOf(F.jenis_peminjaman);

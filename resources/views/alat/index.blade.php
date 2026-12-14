@@ -5,7 +5,7 @@
 
 @if (! $readOnly)
 @section('header_actions')
-  <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Master Jenis Alat</a>
+  <a href="{{ route('jenis-alat.index') }}" class="btn btn-outline btn-sm">Katalog Alat</a>
 @endsection
 @endif
 
@@ -78,18 +78,13 @@
               <tr>
                 <td><span class="inv-tag">{{ $unit->kode_inventaris }}</span></td>
                 <td>
-                  <div class="item-media-row">
-                    @if ($unit->gambarUrl())
-                      <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama }}" class="item-thumb-sm" />
+                  <div>
+                    <strong>{{ $unit->jenisAlat?->nama }}</strong>
+                    @if ($unit->merek)
+                      <div class="explorer-subtext">{{ $unit->merek }} · {{ $unit->jenisAlat?->kategori }}</div>
+                    @else
+                      <div class="explorer-subtext">{{ $unit->jenisAlat?->kategori }}</div>
                     @endif
-                    <div>
-                      <strong>{{ $unit->jenisAlat?->nama }}</strong>
-                      @if ($unit->merek)
-                        <div class="explorer-subtext">{{ $unit->merek }} · {{ $unit->jenisAlat?->kategori }}</div>
-                      @else
-                        <div class="explorer-subtext">{{ $unit->jenisAlat?->kategori }}</div>
-                      @endif
-                    </div>
                   </div>
                 </td>
                 <td>{{ $unit->jenisAlat?->spesifikasi ?: '-' }}</td>

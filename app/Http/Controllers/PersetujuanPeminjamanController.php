@@ -27,10 +27,8 @@ class PersetujuanPeminjamanController extends Controller
             ->with([
                 'peminjam',
                 'pilihanPaket.paketPraktikum',
-                'rincian.unitAlat',
-                'rincian.jenisAlat.unitAlat' => fn ($q) => $q
-                    ->whereNotNull('gambar')
-                    ->select(['id', 'jenis_alat_id', 'gambar', 'updated_at']),
+                'rincian.unitAlat.jenisAlat',
+                'rincian.jenisAlat',
                 'rincian.bahanHabisPakai',
                 'rincian.pilihanPaket.paketPraktikum',
             ])
@@ -73,7 +71,7 @@ class PersetujuanPeminjamanController extends Controller
 
             foreach ($loan->rincian as $item) {
                 $itemGambarMap[$item->id] = $item->tipe_item === 'alat'
-                    ? ($item->unitAlat?->gambarUrl() ?? $this->peminjamanService->resolveJenisAlatGambarUrl($item->jenisAlat))
+                    ? $this->peminjamanService->resolveJenisAlatGambarUrl($item->jenisAlat ?? $item->unitAlat?->jenisAlat)
                     : $this->peminjamanService->resolveBahanGambarUrl($item->bahanHabisPakai);
 
                 if ($item->tipe_item === 'alat' && $item->jenis_alat_id) {

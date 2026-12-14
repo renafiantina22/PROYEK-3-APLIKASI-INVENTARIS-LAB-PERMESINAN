@@ -184,10 +184,7 @@ class PeminjamPortalTest extends TestCase
 
         $paket->update(['gambar' => 'images/dummy/paket-praktikum.svg']);
         $bahan->update(['gambar' => 'uploads/bahan/amplas-custom.png']);
-
-        $units = UnitAlat::where('jenis_alat_id', $jenis->id)->orderBy('id')->get();
-        $units[0]->update(['gambar' => 'images/dummy/alat-ukur.svg']);
-        $units[1]->update(['gambar' => 'uploads/alat/jangka-custom.png']);
+        $jenis->update(['gambar' => 'uploads/katalog-alat/jangka-custom.png']);
 
         $response = $this->actingAs($peminjam)->get(route('peminjam.portal'))->assertOk();
 
@@ -196,7 +193,7 @@ class PeminjamPortalTest extends TestCase
         $bahanCatalog = $response->viewData('bahanCatalog');
 
         $this->assertSame(asset('images/dummy/paket-praktikum.svg'), $paketCatalog->firstWhere('id', $paket->id)['gambar_url']);
-        $this->assertSame(asset('uploads/alat/jangka-custom.png'), $alatCatalog->firstWhere('id', $jenis->id)['gambar_url']);
+        $this->assertSame(asset('uploads/katalog-alat/jangka-custom.png'), $alatCatalog->firstWhere('id', $jenis->id)['gambar_url']);
         $this->assertSame(asset('uploads/bahan/amplas-custom.png'), $bahanCatalog->firstWhere('id', $bahan->id)['gambar_url']);
     }
 

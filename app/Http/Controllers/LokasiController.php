@@ -289,7 +289,7 @@ class LokasiController extends Controller
             $jenisAlat = JenisAlat::findOrFail($jenisAlatId);
             $this->logAktivitasService->catat(
                 $request->user(),
-                "Menambahkan jenis alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
+                "Menambahkan katalog alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
             );
         }
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
@@ -298,7 +298,6 @@ class LokasiController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
-        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
         $kondisi = $validated['kondisi'] ?? 'Baik';
         $status = $validated['status'] ?? ($kondisi === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
@@ -312,7 +311,6 @@ class LokasiController extends Controller
             'kondisi' => $kondisi,
             'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
-            'gambar' => $gambarPath,
         ], Auth::id());
         $unit->load('jenisAlat');
         $this->logAktivitasService->catat(

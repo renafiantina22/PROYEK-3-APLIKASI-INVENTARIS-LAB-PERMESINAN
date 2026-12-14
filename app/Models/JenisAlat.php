@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasGambar;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['kode', 'nama', 'kategori', 'jenis_ukur', 'spesifikasi'])]
+#[Fillable(['kode', 'nama', 'kategori', 'jenis_ukur', 'spesifikasi', 'gambar'])]
 class JenisAlat extends Model
 {
+    use HasGambar;
+
     protected $table = 'jenis_alat';
 
     public function unitAlat(): HasMany
@@ -53,9 +56,23 @@ class JenisAlat extends Model
             'kategori' => $kategori,
             'jenis_ukur' => $jenisUkur,
             'spesifikasi' => $spesifikasi !== '' ? $spesifikasi : null,
+            'gambar' => self::defaultGambarPath($jenisUkur, $kategori),
         ]);
 
         return $jenis->id;
+    }
+
+    public static function defaultGambarPath(?string $jenisUkur, ?string $kategori = null): string
+    {
+        if ($jenisUkur === 'Alat besar' || $kategori === 'Alat besar') {
+            return 'images/dummy/mesin-besar.svg';
+        }
+
+        if ($jenisUkur === 'Alat ukur') {
+            return 'images/dummy/alat-ukur.svg';
+        }
+
+        return 'images/dummy/perkakas-tangan.svg';
     }
 
     public static function matchingFromInput(array $validated): ?self

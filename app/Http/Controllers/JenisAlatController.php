@@ -57,21 +57,26 @@ class JenisAlatController extends Controller
             'kategori' => ['required', Rule::in(self::KATEGORI_OPTIONS)],
             'jenis_ukur' => ['required', 'string', 'max:60'],
             'spesifikasi' => ['nullable', 'string', 'max:1000'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         if (($validated['kode'] ?? '') === '') {
             $validated['kode'] = null;
         }
 
+        $validated['gambar'] = $request->hasFile('gambar')
+            ? JenisAlat::storeUploadedImage($request->file('gambar'), 'katalog-alat')
+            : JenisAlat::defaultGambarPath($validated['jenis_ukur'], $validated['kategori']);
+
         $jenisAlat = JenisAlat::create($validated);
         $this->logAktivitasService->catat(
             $request->user(),
-            "Menambahkan jenis alat {$jenisAlat->kode}: {$jenisAlat->nama} ({$jenisAlat->kategori})"
+            "Menambahkan katalog alat {$jenisAlat->kode}: {$jenisAlat->nama} ({$jenisAlat->kategori})"
         );
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.",
+                'message' => "Katalog alat {$jenisAlat->nama} berhasil ditambahkan.",
                 'data' => [
                     'id' => $jenisAlat->id,
                     'kode' => $jenisAlat->kode,
@@ -79,13 +84,14 @@ class JenisAlatController extends Controller
                     'kategori' => $jenisAlat->kategori,
                     'jenis_ukur' => $jenisAlat->jenis_ukur,
                     'spesifikasi' => $jenisAlat->spesifikasi,
+                    'gambar_url' => $jenisAlat->gambarUrl(),
                     'unit_alat_count' => 0,
                 ],
             ], 201);
         }
 
         return redirect()->route('jenis-alat.index')
-            ->with('success', "Jenis alat {$jenisAlat->nama} berhasil ditambahkan.");
+            ->with('success', "Katalog alat {$jenisAlat->nama} berhasil ditambahkan.");
     }
 
     public function show(JenisAlat $jenisAlat): View
@@ -124,29 +130,57 @@ class JenisAlatController extends Controller
             'kategori' => ['required', Rule::in(self::KATEGORI_OPTIONS)],
             'jenis_ukur' => ['required', 'string', 'max:60'],
             'spesifikasi' => ['nullable', 'string', 'max:1000'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'hapus_gambar' => ['nullable', 'boolean'],
         ]);
 
         if (($validated['kode'] ?? '') === '') {
             $validated['kode'] = null;
         }
 
-        $dataSebelumnya = $jenisAlat->only(['kode', 'nama', 'kategori', 'jenis_ukur', 'spesifikasi']);
+        if ($request->hasFile('gambar')) {
+            $validated['gambar'] = JenisAlat::storeUploadedImage($request->file('gambar'), 'katalog-alat', $jenisAlat->gambar);
+        } elseif ($request->boolean('hapus_gambar')) {
+            JenisAlat::removeStoredFile($jenisAlat->gambar);
+            $validated['gambar'] = null;
+        } else {
+            unset($validated['gambar']);
+        }
+        unset($validated['hapus_gambar']);
+
+        $dataSebelumnya = $jenisAlat->only(['kode', 'nama', 'kategori', 'jenis_ukur', 'spesifikasi', 'gambar']);
         $jenisAlat->update($validated);
         if ($jenisAlat->wasChanged()) {
             $perubahan = [];
-            foreach (['kode' => 'kode', 'nama' => 'nama', 'kategori' => 'kategori', 'jenis_ukur' => 'jenis ukur', 'spesifikasi' => 'spesifikasi'] as $kolom => $label) {
+            foreach (['kode' => 'kode', 'nama' => 'nama', 'kategori' => 'kategori', 'jenis_ukur' => 'jenis ukur', 'spesifikasi' => 'spesifikasi', 'gambar' => 'gambar'] as $kolom => $label) {
                 if ($dataSebelumnya[$kolom] !== $jenisAlat->{$kolom}) {
                     $perubahan[] = "{$label} diperbarui";
                 }
             }
             $this->logAktivitasService->catat(
                 $request->user(),
-                "Memperbarui jenis alat {$jenisAlat->kode}: " . implode('; ', $perubahan)
+                "Memperbarui katalog alat {$jenisAlat->kode}: " . implode('; ', $perubahan)
             );
         }
 
         return redirect()->route('jenis-alat.index')
-            ->with('success', "Jenis alat {$jenisAlat->nama} berhasil diperbarui.");
+            ->with('success', "Katalog alat {$jenisAlat->nama} berhasil diperbarui.");
+    }
+
+    public function destroyGambar(Request $request, JenisAlat $jenisAlat): RedirectResponse
+    {
+        if ($jenisAlat->gambar) {
+            JenisAlat::removeStoredFile($jenisAlat->gambar);
+            $jenisAlat->update(['gambar' => null]);
+
+            $this->logAktivitasService->catat(
+                $request->user(),
+                "Menghapus gambar katalog alat {$jenisAlat->kode}: {$jenisAlat->nama}"
+            );
+        }
+
+        return redirect()->route('jenis-alat.edit', $jenisAlat)
+            ->with('success', "Gambar katalog alat {$jenisAlat->nama} berhasil dihapus.");
     }
 
     public function destroy(Request $request, JenisAlat $jenisAlat): RedirectResponse
@@ -157,23 +191,25 @@ class JenisAlatController extends Controller
             || $jenisAlat->rincianPeminjaman()->exists()
         ) {
             return redirect()->route('jenis-alat.index')
-                ->with('error', 'Jenis alat tidak dapat dihapus karena masih terhubung dengan unit alat, paket praktikum, atau riwayat peminjaman.');
+                ->with('error', 'Katalog alat tidak dapat dihapus karena masih terhubung dengan unit alat, paket praktikum, atau riwayat peminjaman.');
         }
 
         $nama = $jenisAlat->nama;
         $kode = $jenisAlat->kode;
+        $gambar = $jenisAlat->gambar;
 
         try {
             $jenisAlat->delete();
         } catch (QueryException) {
             return redirect()->route('jenis-alat.index')
-                ->with('error', 'Jenis alat tidak dapat dihapus karena masih digunakan oleh data terkait.');
+                ->with('error', 'Katalog alat tidak dapat dihapus karena masih digunakan oleh data terkait.');
         }
 
+        JenisAlat::removeStoredFile($gambar);
         $labelKode = $kode ? "{$kode}: " : '';
-        $this->logAktivitasService->catat($request->user(), "Menghapus jenis alat {$labelKode}{$nama}");
+        $this->logAktivitasService->catat($request->user(), "Menghapus katalog alat {$labelKode}{$nama}");
 
         return redirect()->route('jenis-alat.index')
-            ->with('success', "Jenis alat {$nama} berhasil dihapus.");
+            ->with('success', "Katalog alat {$nama} berhasil dihapus.");
     }
 }

@@ -42,12 +42,6 @@
         </div>
       </div>
 
-      @if ($unit->gambarUrl())
-        <div>
-          <img src="{{ $unit->gambarUrl() }}" alt="{{ $unit->jenisAlat?->nama ?? $unit->kode_inventaris }}" class="item-thumb-preview" />
-        </div>
-      @endif
-
       <div class="approval-meta-grid">
         <div><span>No. Inventaris</span><strong>{{ $unit->kode_inventaris }}</strong></div>
         <div><span>Nama Alat</span><strong>{{ $unit->jenisAlat?->nama ?? '-' }}</strong></div>
@@ -69,7 +63,7 @@
           <div class="location-pill">{{ $unit->lokasiLabel() ?: '-' }}</div>
         </div>
 
-        <form method="POST" action="{{ route('alat.update', $unit) }}" enctype="multipart/form-data" class="stack-16">
+        <form method="POST" action="{{ route('alat.update', $unit) }}" class="stack-16">
           @csrf
           @method('PUT')
 
@@ -110,7 +104,7 @@
             </div>
           </div>
 
-          <div class="grid-3">
+          <div class="grid-2">
             <div class="field-group">
               <label for="det-status">Status <span class="req-star">*</span></label>
               <select id="det-status" name="status" class="select" required>
@@ -122,10 +116,6 @@
             <div class="field-group">
               <label for="det-catatan">Catatan</label>
               <input id="det-catatan" name="catatan" class="input" value="{{ old('catatan', $unit->catatan) }}" placeholder="Opsional" />
-            </div>
-            <div class="field-group">
-              <label for="det-gambar">Ganti Foto / Gambar</label>
-              <input id="det-gambar" type="file" name="gambar" class="input" accept="image/*" />
             </div>
           </div>
 

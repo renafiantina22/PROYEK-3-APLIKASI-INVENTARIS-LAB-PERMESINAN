@@ -78,6 +78,7 @@ class InventarisAwalSeeder extends Seeder
 
         $jenisMap = [];
         foreach ($jenisAlatList as $item) {
+            $item['gambar'] = JenisAlat::defaultGambarPath($item['jenis_ukur'], $item['kategori']);
             $jenisMap[$item['kode']] = JenisAlat::updateOrCreate(['kode' => $item['kode']], $item);
         }
 
@@ -102,12 +103,6 @@ class InventarisAwalSeeder extends Seeder
         ];
 
         foreach ($unitConfigs as $cfg) {
-            $gambarDummy = match ($jenisMap[$cfg['jenis']]->jenis_ukur) {
-                'Alat besar' => 'images/dummy/mesin-besar.svg',
-                'Alat ukur' => 'images/dummy/alat-ukur.svg',
-                default => 'images/dummy/perkakas-tangan.svg',
-            };
-
             foreach ($cfg['codes'] as $kodeInv) {
                 $isRusak = $kodeInv === 'INV0021';
                 UnitAlat::updateOrCreate(
@@ -121,7 +116,6 @@ class InventarisAwalSeeder extends Seeder
                         'kondisi' => $isRusak ? 'Rusak' : 'Baik',
                         'status' => $isRusak ? 'Tidak tersedia' : 'Tersedia',
                         'catatan' => $isRusak ? 'Ratchet macet saat pengembalian' : null,
-                        'gambar' => $gambarDummy,
                     ]
                 );
             }

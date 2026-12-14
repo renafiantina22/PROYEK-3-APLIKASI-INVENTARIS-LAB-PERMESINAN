@@ -92,7 +92,7 @@
             [
                 'label' => 'Total Unit Alat',
                 'value' => $unitStats['total'],
-                'hint' => $unitStats['jenisAlat'] . ' jenis alat terdaftar',
+                'hint' => $unitStats['jenisAlat'] . ' katalog alat terdaftar',
                 'accent' => 'stat-accent-blue',
                 'href' => route('alat.index'),
             ],

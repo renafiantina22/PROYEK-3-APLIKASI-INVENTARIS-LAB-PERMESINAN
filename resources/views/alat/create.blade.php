@@ -38,7 +38,7 @@
         </div>
       </section>
     @else
-      <form method="POST" action="{{ route('alat.store') }}" enctype="multipart/form-data" class="stack-16">
+      <form method="POST" action="{{ route('alat.store') }}" class="stack-16">
         @csrf
         @if ($isLockedLocation)
           <input type="hidden" name="from" value="lokasi" />
@@ -80,10 +80,6 @@
               'jenisAlats' => $jenisAlats,
               'selectedJenisAlatId' => $defaultJenisAlatId ?? null,
             ])
-            <div class="field-group">
-              <label for="alat-gambar">Foto</label>
-              <input id="alat-gambar" type="file" name="gambar" class="input" accept="image/*" />
-            </div>
           </div>
           <p class="footer-note">Satu nomor = satu unit. Untuk beberapa unit sejenis, tambahkan satu per satu.</p>
         </section>

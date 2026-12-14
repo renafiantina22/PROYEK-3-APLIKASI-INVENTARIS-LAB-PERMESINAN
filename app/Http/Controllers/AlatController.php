@@ -118,7 +118,6 @@ class AlatController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
-        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat');
         $kondisi = $validated['kondisi'] ?? 'Baik';
         $status = $validated['status'] ?? ($kondisi === 'Baik' ? 'Tersedia' : 'Tidak tersedia');
 
@@ -132,7 +131,6 @@ class AlatController extends Controller
             'kondisi' => $kondisi,
             'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
-            'gambar' => $gambarPath,
         ], Auth::id());
         $unit->load('jenisAlat');
         $this->logAktivitasService->catat(
@@ -197,7 +195,6 @@ class AlatController extends Controller
         $oldStatus = $unitAlat->status;
         $oldKondisi = $unitAlat->kondisi;
         $oldCatatan = $unitAlat->catatan;
-        $oldGambar = $unitAlat->gambar;
 
         $jenisAlatId = $this->resolveJenisAlat($validated, $request);
         [$areaId, $lemariId, $rakId] = AreaPenyimpanan::resolveHierarchy(
@@ -206,7 +203,6 @@ class AlatController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
-        $gambarPath = UnitAlat::storeUploadedImage($request->file('gambar'), 'alat', $unitAlat->gambar);
         $status = $validated['status'] ?? $unitAlat->status;
 
         $unitAlat->update([
@@ -219,7 +215,6 @@ class AlatController extends Controller
             'kondisi' => $validated['kondisi'],
             'status' => $status,
             'catatan' => $validated['catatan'] ?? null,
-            'gambar' => $gambarPath,
         ]);
 
         $unitAlat->load(['jenisAlat', 'area', 'lemari', 'rak']);
@@ -245,9 +240,6 @@ class AlatController extends Controller
         }
         if ($oldCatatan !== $unitAlat->catatan) {
             $changes[] = 'catatan alat diperbarui';
-        }
-        if ($oldGambar !== $unitAlat->gambar) {
-            $changes[] = 'gambar alat diperbarui';
         }
         if ($changes !== []) {
             $unitAlat->recordHistory(
@@ -297,7 +289,6 @@ class AlatController extends Controller
         }
 
         $kode = $unitAlat->kode_inventaris;
-        $gambar = $unitAlat->gambar;
         $nama = $unitAlat->jenisAlat?->nama;
         $lokasiParams = array_filter([
             'area_id' => $unitAlat->area_id,
@@ -312,7 +303,6 @@ class AlatController extends Controller
                 ->with('error', 'Unit alat tidak dapat dihapus karena masih digunakan pada data peminjaman.');
         }
 
-        UnitAlat::removeStoredFile($gambar);
         $this->logAktivitasService->catat(
             Auth::user(),
             "Menghapus alat {$kode}" . ($nama ? " ({$nama})" : '')
@@ -342,7 +332,7 @@ class AlatController extends Controller
             $jenisAlat = JenisAlat::findOrFail($jenisAlatId);
             $this->logAktivitasService->catat(
                 $request->user(),
-                "Menambahkan jenis alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
+                "Menambahkan katalog alat {$jenisAlat->nama} ({$jenisAlat->kategori})"
             );
         }
 

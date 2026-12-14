@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Master Jenis Alat')
-@section('page_title', 'Master Jenis Alat')
+@section('title', 'Katalog Alat')
+@section('page_title', 'Katalog Alat')
 
 @section('header_actions')
-  <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null, 'tambah' => 1])) }}" class="btn btn-primary btn-sm">+ Tambah Jenis Alat</a>
+  <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null, 'tambah' => 1])) }}" class="btn btn-primary btn-sm">+ Tambah Katalog Alat</a>
 @endsection
 
 @section('content')
@@ -18,18 +18,18 @@
     @if ($showForm || $errors->any())
       <section class="card">
         <div class="inventory-card-head">
-          <h2 class="card-title">Tambah Jenis Alat</h2>
+          <h2 class="card-title">Tambah Katalog Alat</h2>
           <a href="{{ route('jenis-alat.index', array_filter(['q' => $query, 'kategori' => $kategori !== 'Semua' ? $kategori : null])) }}" class="btn btn-back btn-sm">Batal</a>
         </div>
-        <form method="POST" action="{{ route('jenis-alat.store') }}" class="stack-16">
+        <form method="POST" action="{{ route('jenis-alat.store') }}" enctype="multipart/form-data" class="stack-16">
           @csrf
           <div class="grid-3">
             <div class="field-group">
-              <label for="ja-kode">Kode Jenis</label>
+              <label for="ja-kode">Kode Katalog</label>
               <input id="ja-kode" name="kode" class="input" value="{{ old('kode') }}" placeholder="JA-001 (opsional)" />
             </div>
             <div class="field-group">
-              <label for="ja-nama">Nama Jenis Alat <span class="req-star">*</span></label>
+              <label for="ja-nama">Nama Katalog Alat <span class="req-star">*</span></label>
               <input id="ja-nama" name="nama" class="input" value="{{ old('nama') }}" placeholder="Jangka Sorong Digital 150mm" required />
             </div>
             <div class="field-group">
@@ -41,7 +41,7 @@
               </select>
             </div>
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="field-group">
               <label for="ja-ukur">Kelompok Alat <span class="req-star">*</span></label>
               <select id="ja-ukur" name="jenis_ukur" class="select" required>
@@ -54,9 +54,13 @@
               <label for="ja-spek">Spesifikasi</label>
               <input id="ja-spek" name="spesifikasi" class="input" value="{{ old('spesifikasi') }}" placeholder="Ketelitian 0.01 mm, bahan stainless steel" />
             </div>
+            <div class="field-group">
+              <label for="ja-gambar">Foto / Gambar Katalog (opsional)</label>
+              <input id="ja-gambar" type="file" name="gambar" class="input" accept="image/*" />
+            </div>
           </div>
           <div>
-            <button type="submit" class="btn btn-primary btn-sm">Simpan Jenis Alat</button>
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Katalog Alat</button>
           </div>
         </form>
       </section>
@@ -65,8 +69,8 @@
     <section class="card">
       <div class="inventory-card-head">
         <div>
-          <h2 class="card-title">Daftar Jenis Alat</h2>
-          <p class="inventory-result-count">Menampilkan {{ $jenisAlats->count() }} jenis alat</p>
+          <h2 class="card-title">Daftar Katalog Alat</h2>
+          <p class="inventory-result-count">Menampilkan {{ $jenisAlats->count() }} katalog alat</p>
         </div>
       </div>
 
@@ -100,7 +104,7 @@
           <thead>
             <tr>
               <th>Kode</th>
-              <th>Nama Jenis Alat</th>
+              <th>Nama Katalog Alat</th>
               <th>Kategori</th>
               <th>Kelompok</th>
               <th>Spesifikasi</th>
@@ -112,7 +116,14 @@
             @forelse ($jenisAlats as $item)
               <tr>
                 <td><span class="inv-tag">{{ $item->kode ?: '-' }}</span></td>
-                <td><strong>{{ $item->nama }}</strong></td>
+                <td>
+                  <div class="item-media-row">
+                    @if ($item->gambarUrl())
+                      <img src="{{ $item->gambarUrl() }}" alt="{{ $item->nama }}" class="item-thumb-sm" />
+                    @endif
+                    <strong>{{ $item->nama }}</strong>
+                  </div>
+                </td>
                 <td>
                   <span class="badge {{ $item->kategori === 'Alat besar' ? 'badge-info' : 'badge-neutral' }}">{{ $item->kategori }}</span>
                 </td>
@@ -132,9 +143,9 @@
               <tr>
                 <td colspan="7" class="inventory-empty-cell">
                   @if ($query !== '' || $kategori !== 'Semua')
-                    Tidak ada jenis alat yang cocok dengan filter.
+                    Tidak ada katalog alat yang cocok dengan filter.
                   @else
-                    Belum ada master jenis alat. Klik <strong>+ Tambah Jenis Alat</strong> untuk menambahkan.
+                    Belum ada katalog alat. Klik <strong>+ Tambah Katalog Alat</strong> untuk menambahkan.
                   @endif
                 </td>
               </tr>

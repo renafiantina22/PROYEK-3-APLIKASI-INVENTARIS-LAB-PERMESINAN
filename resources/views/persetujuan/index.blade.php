@@ -181,7 +181,7 @@
                         @method('PUT')
                         @if ($item->tipe_item === 'alat')
                           <div class="field-group" style="flex:1; min-width:220px;">
-                            <label>Ganti Jenis Alat</label>
+                            <label>Ganti Katalog Alat</label>
                             <select name="jenis_alat_id" class="select" required>
                               @foreach ($jenisAlatOptions as $opt)
                                 <option value="{{ $opt->id }}" {{ $opt->id === $item->jenis_alat_id ? 'selected' : '' }}>

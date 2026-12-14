@@ -53,7 +53,7 @@
               <a href="{{ $routeHref('jenis-alat.index') }}" class="nav-item {{ request()->routeIs('jenis-alat.*') ? 'active' : '' }}">
                 <span class="nav-item-main">
                   <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
-                  <span class="nav-item-text">Master Jenis Alat</span>
+                  <span class="nav-item-text">Katalog Alat</span>
                 </span>
               </a>
               <a href="{{ $routeHref('bahan.index') }}" class="nav-item {{ request()->routeIs('bahan.*') ? 'active' : '' }}">

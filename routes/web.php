@@ -65,6 +65,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('jenis-alat')->name('jenis-ala
     Route::get('/{jenisAlat}', [JenisAlatController::class, 'show'])->name('show');
     Route::get('/{jenisAlat}/edit', [JenisAlatController::class, 'edit'])->name('edit');
     Route::put('/{jenisAlat}', [JenisAlatController::class, 'update'])->name('update');
+    Route::delete('/{jenisAlat}/gambar', [JenisAlatController::class, 'destroyGambar'])->name('gambar.destroy');
     Route::delete('/{jenisAlat}', [JenisAlatController::class, 'destroy'])->name('destroy');
 });
 

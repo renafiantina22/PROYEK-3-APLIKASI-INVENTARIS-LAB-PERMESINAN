@@ -7,8 +7,8 @@
 
 <div class="field-group">
   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <label for="alat-jenis-display">Jenis alat <span class="req-star">*</span></label>
-    <button type="button" id="btn-open-new-jenis" class="explorer-crumb" style="font-size:12px; background:none; border:0; padding:0; cursor:pointer;">+ Jenis Baru</button>
+    <label for="alat-jenis-display">Katalog alat <span class="req-star">*</span></label>
+    <button type="button" id="btn-open-new-jenis" class="explorer-crumb" style="font-size:12px; background:none; border:0; padding:0; cursor:pointer;">+ Katalog Baru</button>
   </div>
   <input type="hidden" id="alat-jenis-id" name="jenis_alat_id" value="{{ $currentJenisId }}" />
   <div style="display:flex; gap:6px; align-items:center;">
@@ -17,7 +17,7 @@
       type="text"
       class="input input-readonly"
       value="{{ $selectedJenis?->nama ?? '' }}"
-      placeholder="Pilih / cari jenis alat..."
+      placeholder="Pilih / cari katalog alat..."
       readonly
       style="cursor:pointer;"
       title="{{ $selectedJenis?->nama ?? '' }}"

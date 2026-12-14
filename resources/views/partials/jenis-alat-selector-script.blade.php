@@ -6,6 +6,7 @@
       'kategori' => $ja->kategori,
       'jenis_ukur' => $ja->jenis_ukur,
       'spesifikasi' => $ja->spesifikasi ?? '',
+      'gambar_url' => $ja->gambarUrl(),
       'unit_alat_count' => (int) ($ja->unit_alat_count ?? 0),
   ])->values();
 @endphp
@@ -14,10 +15,10 @@
   <div class="modal-box modal-lg">
     <div class="modal-header">
       <div>
-        <h2 id="ja-modal-title" class="modal-title">Pilih Jenis Alat</h2>
+        <h2 id="ja-modal-title" class="modal-title">Pilih Katalog Alat</h2>
       </div>
       <div style="display:flex; align-items:center; gap:8px;">
-        <button type="button" id="ja-modal-to-create" class="btn btn-primary btn-sm">+ Tambah Jenis Alat Baru</button>
+        <button type="button" id="ja-modal-to-create" class="btn btn-primary btn-sm">+ Tambah Katalog Alat Baru</button>
         <button type="button" id="ja-modal-to-list" class="btn btn-outline btn-sm hidden">← Kembali ke Daftar</button>
         <button type="button" id="ja-modal-close" class="modal-close" aria-label="Tutup">&times;</button>
       </div>
@@ -25,7 +26,7 @@
 
     <div id="ja-modal-list-view" class="modal-body" style="gap:12px;">
       <div class="field-group">
-        <label for="ja-modal-search">Cari Jenis Alat</label>
+        <label for="ja-modal-search">Cari Katalog Alat</label>
         <input
           id="ja-modal-search"
           type="search"
@@ -40,7 +41,7 @@
           <thead>
             <tr>
               <th>Kode</th>
-              <th>Nama Jenis Alat</th>
+              <th>Nama Katalog Alat</th>
               <th>Kategori</th>
               <th>Kelompok</th>
               <th>Spesifikasi</th>
@@ -58,11 +59,11 @@
 
       <div class="grid-2">
         <div class="field-group">
-          <label for="ja-new-kode">Kode Jenis</label>
+          <label for="ja-new-kode">Kode Katalog</label>
           <input id="ja-new-kode" type="text" class="input" placeholder="JA-001 (opsional)" />
         </div>
         <div class="field-group">
-          <label for="ja-new-nama">Nama Jenis Alat <span class="req-star">*</span></label>
+          <label for="ja-new-nama">Nama Katalog Alat <span class="req-star">*</span></label>
           <input id="ja-new-nama" type="text" class="input" placeholder="Contoh: Jangka Sorong Digital 150mm" />
         </div>
       </div>
@@ -85,20 +86,26 @@
         </div>
       </div>
 
-      <div class="field-group">
-        <label for="ja-new-spek">Spesifikasi</label>
-        <input id="ja-new-spek" type="text" class="input" placeholder="ukuran, tipe, ketelitian" />
+      <div class="grid-2">
+        <div class="field-group">
+          <label for="ja-new-spek">Spesifikasi</label>
+          <input id="ja-new-spek" type="text" class="input" placeholder="ukuran, tipe, ketelitian" />
+        </div>
+        <div class="field-group">
+          <label for="ja-new-gambar">Foto / Gambar Katalog (opsional)</label>
+          <input id="ja-new-gambar" type="file" class="input" accept="image/*" />
+        </div>
       </div>
     </div>
 
     <div id="ja-modal-list-footer" class="modal-footer" style="justify-content:space-between;">
-      <button type="button" id="ja-modal-manual-btn" class="btn btn-outline btn-sm">Isi Manual Tanpa Master</button>
+      <button type="button" id="ja-modal-manual-btn" class="btn btn-outline btn-sm">Isi Manual Tanpa Katalog</button>
       <button type="button" id="ja-modal-close-footer" class="btn btn-back btn-sm">Tutup</button>
     </div>
 
     <div id="ja-modal-create-footer" class="modal-footer hidden">
       <button type="button" id="ja-create-cancel" class="btn btn-back btn-sm">Batal</button>
-      <button type="button" id="ja-create-submit" class="btn btn-primary btn-sm">Simpan &amp; Pilih Jenis Alat</button>
+      <button type="button" id="ja-create-submit" class="btn btn-primary btn-sm">Simpan &amp; Pilih Katalog Alat</button>
     </div>
   </div>
 </div>
@@ -140,6 +147,7 @@
     const newKat = document.getElementById('ja-new-kat');
     const newUkur = document.getElementById('ja-new-ukur');
     const newSpek = document.getElementById('ja-new-spek');
+    const newGambar = document.getElementById('ja-new-gambar');
     const createCancelBtn = document.getElementById('ja-create-cancel');
     const createSubmitBtn = document.getElementById('ja-create-submit');
 
@@ -249,7 +257,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="7" class="inventory-empty-cell">
-              Tidak ada jenis alat yang cocok. Klik <strong>+ Tambah Jenis Alat Baru</strong> untuk membuatnya.
+              Tidak ada katalog alat yang cocok. Klik <strong>+ Tambah Katalog Alat Baru</strong> untuk membuatnya.
             </td>
           </tr>
         `;
@@ -260,10 +268,18 @@
         .map((item) => {
           const isActive = String(item.id) === currentId;
           const badgeCls = item.kategori === 'Alat besar' ? 'badge-info' : 'badge-neutral';
+          const thumbHtml = item.gambar_url
+            ? `<img src="${esc(item.gambar_url)}" alt="${esc(item.nama)}" class="item-thumb-sm" />`
+            : '';
           return `
             <tr>
               <td><span class="inv-tag">${esc(item.kode || '-')}</span></td>
-              <td><strong>${esc(item.nama)}</strong></td>
+              <td>
+                <div class="item-media-row">
+                  ${thumbHtml}
+                  <strong>${esc(item.nama)}</strong>
+                </div>
+              </td>
               <td><span class="badge ${badgeCls}">${esc(item.kategori)}</span></td>
               <td>${esc(item.jenis_ukur)}</td>
               <td>${esc(item.spesifikasi || '-')}</td>
@@ -286,7 +302,7 @@
     const setModalMode = (mode) => {
       const isCreate = mode === 'create';
       if (modalTitle) {
-        modalTitle.textContent = isCreate ? 'Tambah Jenis Alat Baru' : 'Pilih Jenis Alat';
+        modalTitle.textContent = isCreate ? 'Tambah Katalog Alat Baru' : 'Pilih Katalog Alat';
       }
       listView?.classList.toggle('hidden', isCreate);
       listFooter?.classList.toggle('hidden', isCreate);
@@ -359,7 +375,7 @@
       const nama = (newNama?.value || '').trim();
       if (!nama) {
         if (createErr) {
-          createErr.textContent = 'Nama jenis alat wajib diisi.';
+          createErr.textContent = 'Nama katalog alat wajib diisi.';
           createErr.classList.remove('hidden');
         }
         newNama?.focus();
@@ -373,20 +389,23 @@
       createSubmitBtn.disabled = true;
 
       try {
+        const fd = new FormData();
+        const kodeVal = (newKode?.value || '').trim();
+        const spekVal = (newSpek?.value || '').trim();
+        if (kodeVal) fd.append('kode', kodeVal);
+        fd.append('nama', nama);
+        fd.append('kategori', newKat?.value || 'Alat kecil');
+        fd.append('jenis_ukur', newUkur?.value || 'Alat ukur');
+        if (spekVal) fd.append('spesifikasi', spekVal);
+        if (newGambar?.files?.[0]) fd.append('gambar', newGambar.files[0]);
+
         const res = await fetch(STORE_URL, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
             Accept: 'application/json',
             'X-CSRF-TOKEN': CSRF_TOKEN,
           },
-          body: JSON.stringify({
-            kode: (newKode?.value || '').trim() || null,
-            nama,
-            kategori: newKat?.value || 'Alat kecil',
-            jenis_ukur: newUkur?.value || 'Alat ukur',
-            spesifikasi: (newSpek?.value || '').trim() || null,
-          }),
+          body: fd,
         });
 
         const payload = await res.json().catch(() => ({}));
@@ -394,7 +413,7 @@
           const firstErr =
             payload?.errors && Object.values(payload.errors)[0]?.[0]
               ? Object.values(payload.errors)[0][0]
-              : payload?.message || 'Gagal menyimpan jenis alat baru.';
+              : payload?.message || 'Gagal menyimpan katalog alat baru.';
           if (createErr) {
             createErr.textContent = firstErr;
             createErr.classList.remove('hidden');
@@ -410,12 +429,13 @@
           if (newKode) newKode.value = '';
           if (newNama) newNama.value = '';
           if (newSpek) newSpek.value = '';
+          if (newGambar) newGambar.value = '';
           closeModal();
-          showToast(payload.message || 'Jenis alat baru berhasil ditambahkan dan dipilih.');
+          showToast(payload.message || 'Katalog alat baru berhasil ditambahkan dan dipilih.');
         }
       } catch (_) {
         if (createErr) {
-          createErr.textContent = 'Terjadi kesalahan jaringan saat menyimpan jenis alat.';
+          createErr.textContent = 'Terjadi kesalahan jaringan saat menyimpan katalog alat.';
           createErr.classList.remove('hidden');
         }
       } finally {

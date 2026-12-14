@@ -39,15 +39,15 @@ class AdminAlatTest extends TestCase
         $this->actingAs($admin)
             ->get(route('alat.index'))
             ->assertOk()
-            ->assertSee('Master Jenis Alat')
+            ->assertSee('Katalog Alat')
             ->assertDontSee('+ Tambah Unit Alat')
             ->assertSee('Detail');
 
         $this->actingAs($admin)
             ->get(route('jenis-alat.index'))
             ->assertOk()
-            ->assertSee('Master Jenis Alat')
-            ->assertSee('Daftar Jenis Alat')
+            ->assertSee('Katalog Alat')
+            ->assertSee('Daftar Katalog Alat')
             ->assertDontSee('Daftar Unit Alat')
             ->assertDontSee('Hapus');
 
@@ -67,10 +67,10 @@ class AdminAlatTest extends TestCase
             ->assertOk()
             ->assertSee('No. inventaris resmi')
             ->assertSee('Nama alat')
-            ->assertSee('Jenis alat')
+            ->assertSee('Katalog alat')
             ->assertSee('jenis_alat_id')
-            ->assertSee('Pilih Jenis Alat')
-            ->assertSee('Tambah Jenis Alat Baru')
+            ->assertSee('Pilih Katalog Alat')
+            ->assertSee('Tambah Katalog Alat Baru')
             ->assertDontSee('name="kondisi"', false);
     }
 

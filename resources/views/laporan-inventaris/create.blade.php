@@ -14,7 +14,7 @@
       <p class="meta-note">Laporan akan menyimpan snapshot data terkini. Perubahan data inventaris setelah laporan dibuat tidak mengubah snapshot ini.</p>
       <div class="grid-4" style="margin-top:16px;">
         <div class="stat-card"><span class="meta-note">Unit alat</span><strong>{{ number_format($jumlahUnitAlat, 0, ',', '.') }}</strong></div>
-        <div class="stat-card"><span class="meta-note">Jenis alat</span><strong>{{ number_format($jumlahJenisAlat, 0, ',', '.') }}</strong></div>
+        <div class="stat-card"><span class="meta-note">Katalog alat</span><strong>{{ number_format($jumlahJenisAlat, 0, ',', '.') }}</strong></div>
         <div class="stat-card"><span class="meta-note">Jenis bahan</span><strong>{{ number_format($jumlahJenisBahan, 0, ',', '.') }}</strong></div>
         <div class="stat-card"><span class="meta-note">Jumlah stok bahan</span><strong>{{ number_format($jumlahStokBahan, 0, ',', '.') }}</strong></div>
       </div>
