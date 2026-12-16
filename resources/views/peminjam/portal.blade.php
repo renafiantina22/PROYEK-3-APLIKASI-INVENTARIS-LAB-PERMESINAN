@@ -75,6 +75,7 @@
       const PAKET_LIST = @json($paketCatalog);
       const ALAT_LIST = @json($alatCatalog);
       const BAHAN_LIST = @json($bahanCatalog);
+      const LOOKUP_NIM_URL = @json($lookupNimUrl);
       const OLD_INPUT = @json($oldInput);
       const TODAY = @json($today);
       const HAS_SERVER_ERRORS = @json($errors->any());
@@ -143,13 +144,17 @@
         openPkg: {},
         alert: '',
         errs: {},
+        nimNotice: '',
+        nimNoticeTone: '',
+        lastAddedKey: '',
+        lastAddedLabel: '',
         pk: initialPk,
         alatUnits: initialAlatUnits,
         bahan: initialBahan,
         F: {
           nama_peminjam: OLD_INPUT.nama_peminjam || '',
           nim_nip: OLD_INPUT.nim_nip || '',
-          kelas_prodi: OLD_INPUT.kelas_prodi || '',
+          kelas_prodi: String(OLD_INPUT.kelas_prodi || '').toUpperCase(),
           nama_kelompok: OLD_INPUT.nama_kelompok || '',
           jumlah_anggota: OLD_INPUT.jumlah_anggota || '',
           dosen_pengampu: OLD_INPUT.dosen_pengampu || '',
@@ -334,7 +339,7 @@
         if (e.target === modalOverlay) closeModal();
       });
 
-      const fieldHtml = (name, label, ph, type, req, listId) => {
+      const fieldHtml = (name, label, ph, type, req, listId, extraClass, helperHtml) => {
         const err = pm.errs[name];
         const minAttr = type === 'number'
           ? ' min="1" step="1"'
@@ -342,9 +347,11 @@
             ? ' min="' + esc(name === 'tanggal_rencana_kembali' && pm.F.tanggal_pinjam ? pm.F.tanggal_pinjam : TODAY) + '"'
             : '';
         const listAttr = listId ? ' list="' + listId + '"' : '';
+        const clsAttr = extraClass ? ' class="' + esc(extraClass) + '"' : '';
         return '<div class="pm-fld' + (err ? ' err' : '') + '">' +
           '<label for="pm_f_' + name + '">' + esc(label) + (req ? ' *' : '') + '</label>' +
-          '<input id="pm_f_' + name + '" data-pm-field="' + name + '" type="' + (type || 'text') + '"' + minAttr + listAttr + ' placeholder="' + esc(ph) + '" value="' + esc(pm.F[name]) + '" />' +
+          '<input id="pm_f_' + name + '" data-pm-field="' + name + '" type="' + (type || 'text') + '"' + clsAttr + minAttr + listAttr + ' placeholder="' + esc(ph) + '" value="' + esc(pm.F[name]) + '" />' +
+          (helperHtml || '') +
           (err ? '<span class="pm-err-msg">' + esc(err) + '</span>' : '') +
         '</div>';
       };
@@ -358,13 +365,15 @@
       };
 
       const renderIdentitas = () => {
+        const nimHintText = pm.nimNotice || 'Jika NIM / NIP pernah meminjam, nama dan kelas otomatis terisi.';
+        const nimHintClass = pm.nimNoticeTone === 'ok' ? 'pm-nim-hint is-found' : 'pm-nim-hint';
         return '<main class="pm-wrap">' +
           '<h1>Data Peminjam</h1>' +
           '<form id="pm-identity-form" class="pm-card pm-step-card" novalidate>' +
             '<div class="pm-f2">' +
+              fieldHtml('nim_nip', 'NIM / NIP / identitas lain', 'Ketik NIM / NIP', 'text', true, '', '', '<span id="pm-nim-notice" class="' + nimHintClass + '">' + esc(nimHintText) + '</span>') +
               fieldHtml('nama_peminjam', 'Nama peminjam', 'Nama lengkap', 'text', true) +
-              fieldHtml('nim_nip', 'NIM / NIP / identitas lain', 'Nomor identitas', 'text', true) +
-              fieldHtml('kelas_prodi', 'Kelas / Program Studi / unit kerja', 'mis. 2A - D3 Teknik Mesin', 'text', true) +
+              fieldHtml('kelas_prodi', 'Kelas / Program Studi / unit kerja', 'MIS. 2A - D3 TEKNIK MESIN', 'text', true, '', 'pm-uppercase') +
               fieldHtml('nama_kelompok', 'Nama kelompok (jika ada)', 'mis. Kelompok A', 'text', false) +
               fieldHtml('jumlah_anggota', 'Jumlah anggota (jika ada)', 'mis. 4', 'number', false) +
               fieldHtml('dosen_pengampu', 'Dosen pengampu (jika relevan)', 'Pilih atau ketik nama dosen', 'text', false, 'pm-dosen-list') +
@@ -380,23 +389,34 @@
       const renderCart = (t) => {
         let lines = '';
         if (!t.u) {
-          lines = '<p class="pm-empty">Belum ada paket, alat, atau bahan dipilih.</p>';
+          lines = '<div class="pm-cart-empty">' +
+            '<strong>Belum ada item dipilih</strong>' +
+            '<span>Pilih paket, unit alat, atau bahan dari katalog di sebelah kiri.</span>' +
+          '</div>';
         } else {
           PAKET_LIST.forEach((p) => {
             const qty = pm.pk[String(p.id)] || 0;
             if (!qty) return;
             const isOpen = !!pm.openPkg[String(p.id)];
+            const isFresh = pm.lastAddedKey === 'pkg:' + p.id;
+            const img = p.gambar_url ? '<img src="' + esc(p.gambar_url) + '" alt="' + esc(p.nama) + '" class="item-thumb-sm" />' : '';
             const subHtml = isOpen
               ? '<ul class="pm-acc-b">' + p.komponen.map((k) => '<li><span>' + esc(k.nama) + '</span><span>' + (k.jumlah * qty) + ' ' + esc(k.satuan) + '</span></li>').join('') + '</ul>'
               : '';
-            lines += '<div class="pm-cart-line ' + (isOpen ? 'open' : '') + '">' +
-              '<div class="pm-row" style="justify-content:space-between; flex-wrap:nowrap;">' +
-                '<button type="button" class="pm-acc-h" data-toggle-pkg="' + p.id + '"><span class="pm-chev">&#9656;</span><span>' + esc(p.nama) + '</span></button>' +
+            lines += '<div class="pm-cart-line' + (isOpen ? ' open' : '') + (isFresh ? ' is-fresh' : '') + '">' +
+              '<div class="pm-cart-line-top">' +
+                '<div class="pm-cart-tags"><span class="pm-badge pm-b-ok">Paket</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
                 badge(paketStatus(p)) +
               '</div>' +
-              '<div class="pm-note">' + esc(p.info_label) + '</div>' +
+              '<div class="item-media-row" style="margin-top:6px;">' +
+                img +
+                '<div style="min-width:0; flex:1;">' +
+                  '<button type="button" class="pm-acc-h" data-toggle-pkg="' + p.id + '"><span class="pm-chev">&#9656;</span><span>' + esc(p.nama) + '</span></button>' +
+                  '<div class="pm-note">' + esc(p.info_label) + '</div>' +
+                '</div>' +
+              '</div>' +
               subHtml +
-              '<div class="pm-row" style="margin-top:6px;">' +
+              '<div class="pm-row" style="margin-top:8px;">' +
                 qtyHtml(qty, 'pkg', p.id, canAddPaket(p)) +
                 '<button type="button" class="pm-btn out sm" data-del-pkg="' + p.id + '">Hapus</button>' +
               '</div>' +
@@ -408,21 +428,34 @@
             const qty = unitIds.length;
             if (!qty) return;
             const d = demandAlat(a.id);
-            const unitChips = unitIds.map((uid) => {
+            const isFresh = pm.lastAddedKey === 'alat:' + a.id;
+            const img = a.gambar_url ? '<img src="' + esc(a.gambar_url) + '" alt="' + esc(a.nama) + '" class="item-thumb-sm" />' : '';
+            const unitDetails = unitIds.map((uid) => {
               const u = findUnit(a, uid);
               if (!u) return '';
-              return '<span class="pm-unit-chip">' +
-                '<span>' + esc(unitShortLabel(u)) + '</span>' +
-                '<button type="button" data-remove-unit-jenis="' + a.id + '" data-remove-unit-id="' + esc(uid) + '" aria-label="Hapus unit ' + esc(u.kode_inventaris) + '">&times;</button>' +
-              '</span>';
+              return '<li class="pm-cart-unit-item">' +
+                '<div class="pm-cart-unit-info">' +
+                  '<strong>' + esc(u.kode_inventaris) + '</strong>' +
+                  '<span>' + esc(u.merek !== '-' ? u.merek : 'Tanpa merek') + (u.lokasi && u.lokasi !== '-' ? ' · ' + esc(u.lokasi) : '') + '</span>' +
+                '</div>' +
+                '<button type="button" class="pm-cart-unit-del" data-remove-unit-jenis="' + a.id + '" data-remove-unit-id="' + esc(uid) + '" aria-label="Hapus unit ' + esc(u.kode_inventaris) + '">&times;</button>' +
+              '</li>';
             }).join('');
-            lines += '<div class="pm-cart-line">' +
-              '<div class="pm-row" style="justify-content:space-between;"><b>' + esc(a.nama) + '</b>' + badge(d <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</div>' +
-              '<div class="pm-note">' + esc(a.spesifikasi) + '</div>' +
-              '<div class="pm-unit-chips">' + unitChips + '</div>' +
-              '<div class="pm-row" style="margin-top:6px;">' +
+            lines += '<div class="pm-cart-line' + (isFresh ? ' is-fresh' : '') + '">' +
+              '<div class="pm-cart-line-top">' +
+                '<div class="pm-cart-tags"><span class="pm-badge pm-b-blue">Alat · ' + qty + ' unit</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
+                badge(d <= a.stok ? 'Tersedia' : 'Stok Kurang') +
+              '</div>' +
+              '<div class="item-media-row" style="margin-top:6px;">' +
+                img +
+                '<div style="min-width:0; flex:1;">' +
+                  '<b>' + esc(a.nama) + '</b>' +
+                  '<div class="pm-note">' + esc(a.spesifikasi) + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<ul class="pm-cart-unit-list">' + unitDetails + '</ul>' +
+              '<div class="pm-row" style="margin-top:8px;">' +
                 '<button type="button" class="pm-btn out sm" data-pick-alat="' + a.id + '">Ubah Unit</button>' +
-                qtyHtml(qty, 'alat', a.id, d < a.stok) +
                 '<button type="button" class="pm-btn out sm" data-del-alat="' + a.id + '">Hapus</button>' +
               '</div>' +
             '</div>';
@@ -432,10 +465,21 @@
             const qty = pm.bahan[String(b.id)] || 0;
             if (!qty) return;
             const d = demandBahan(b.id);
-            lines += '<div class="pm-cart-line">' +
-              '<div class="pm-row" style="justify-content:space-between;"><b>' + esc(b.nama) + '</b>' + badge(d <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</div>' +
-              '<div class="pm-note">' + esc(b.spesifikasi) + ' · ' + esc(b.sifat) + '</div>' +
-              '<div class="pm-row" style="margin-top:6px;">' +
+            const isFresh = pm.lastAddedKey === 'bahan:' + b.id;
+            const img = b.gambar_url ? '<img src="' + esc(b.gambar_url) + '" alt="' + esc(b.nama) + '" class="item-thumb-sm" />' : '';
+            lines += '<div class="pm-cart-line' + (isFresh ? ' is-fresh' : '') + '">' +
+              '<div class="pm-cart-line-top">' +
+                '<div class="pm-cart-tags"><span class="pm-badge ' + (b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') + '">Bahan</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
+                badge(d <= b.stok ? 'Tersedia' : 'Stok Kurang') +
+              '</div>' +
+              '<div class="item-media-row" style="margin-top:6px;">' +
+                img +
+                '<div style="min-width:0; flex:1;">' +
+                  '<b>' + esc(b.nama) + '</b>' +
+                  '<div class="pm-note">' + esc(b.spesifikasi) + ' · ' + esc(b.sifat) + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="pm-row" style="margin-top:8px;">' +
                 qtyHtml(qty, 'bahan', b.id, d < b.stok) +
                 '<button type="button" class="pm-btn out sm" data-del-bahan="' + b.id + '">Hapus</button>' +
               '</div>' +
@@ -443,14 +487,25 @@
           });
         }
 
-        return '<aside id="pm-cart" class="pm-cart pm-card" aria-label="Ringkasan Pilihan">' +
-          '<h2>Ringkasan Pilihan</h2>' +
+        const freshBanner = t.u && pm.lastAddedLabel
+          ? '<div class="pm-cart-fresh-banner">Baru ditambahkan: <strong>' + esc(pm.lastAddedLabel) + '</strong></div>'
+          : '';
+
+        return '<aside id="pm-cart" class="pm-cart pm-card' + (t.u ? ' has-items' : '') + '" aria-label="Ringkasan Peminjaman">' +
+          '<div class="pm-cart-head">' +
+            '<div class="pm-cart-title-wrap">' +
+              '<svg class="pm-cart-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
+              '<h2>Ringkasan Peminjaman</h2>' +
+            '</div>' +
+            '<span class="pm-cart-count' + (t.u ? ' active' : '') + '">' + t.u + ' unit</span>' +
+          '</div>' +
+          freshBanner +
           (pm.alert ? '<div class="pm-alert" role="alert">' + esc(pm.alert) + '</div>' : '') +
           '<div class="pm-cart-items">' + lines + '</div>' +
           '<div class="pm-cart-foot">' +
             '<div class="pm-tot-main"><span>Total Pilihan</span><b>' + t.k + ' jenis · ' + t.u + ' unit</b></div>' +
-            '<div class="pm-note" style="margin-bottom:8px;">Alat: ' + t.alatK + ' jenis (' + t.alatU + ' unit) · Bahan: ' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</div>' +
-            '<button type="button" class="pm-btn" id="pm-cart-submit" style="width:100%;" ' + (t.u ? '' : 'disabled') + '>Lanjut ke Jadwal</button>' +
+            '<div class="pm-note" style="margin-bottom:10px;">Alat: ' + t.alatK + ' jenis (' + t.alatU + ' unit) · Bahan: ' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</div>' +
+            '<button type="button" class="pm-btn pm-cart-cta" id="pm-cart-submit" style="width:100%;" ' + (t.u ? '' : 'disabled') + '>Lanjut ke Jadwal &rarr;</button>' +
           '</div>' +
         '</aside>';
       };
@@ -519,13 +574,23 @@
               const unitIds = selectedUnitIds(a.id);
               const qty = unitIds.length;
               const kind = a.jenis_ukur.toLowerCase().includes('ukur') ? 'ukur' : 'alat';
-              const pickedPreview = qty
-                ? '<div class="pm-unit-chips">' + unitIds.map((uid) => {
-                    const u = findUnit(a, uid);
-                    return u ? '<span class="pm-unit-chip">' + esc(unitShortLabel(u)) + '</span>' : '';
-                  }).join('') + '</div>'
+              const dipinjamNote = a.dipinjam_count > 0
+                ? '<span class="pm-note">Sedang dipinjam: ' + a.dipinjam_count + ' unit</span>'
                 : '';
-              return '<div class="pm-item">' +
+              const pickedDetail = qty
+                ? '<div class="pm-picked-box">' +
+                    '<div class="pm-picked-title">Dipilih untuk dipinjam (' + qty + ' unit)</div>' +
+                    '<ul class="pm-picked-list">' + unitIds.map((uid) => {
+                      const u = findUnit(a, uid);
+                      if (!u) return '';
+                      return '<li>' +
+                        '<span><strong>' + esc(u.kode_inventaris) + '</strong>' + (u.merek && u.merek !== '-' ? ' · ' + esc(u.merek) : '') + (u.lokasi && u.lokasi !== '-' ? ' · ' + esc(u.lokasi) : '') + '</span>' +
+                        '<button type="button" class="pm-cart-unit-del" data-remove-unit-jenis="' + a.id + '" data-remove-unit-id="' + esc(uid) + '" aria-label="Hapus unit ' + esc(u.kode_inventaris) + '">&times;</button>' +
+                      '</li>';
+                    }).join('') + '</ul>' +
+                  '</div>'
+                : '';
+              return '<div class="pm-item' + (qty ? ' is-selected' : '') + '">' +
                 '<button type="button" class="pm-thumb-btn" data-pick-alat="' + a.id + '" aria-label="Pilih unit ' + esc(a.nama) + '">' +
                   thumbHtml(a.gambar_url, a.nama, kind, a.jenis_ukur, 'pm-b-blue') +
                 '</button>' +
@@ -533,10 +598,10 @@
                 '<span class="pm-muted">' + esc(a.spesifikasi) + '</span>' +
                 (a.merek_ringkas ? '<span class="pm-info">Merek: ' + esc(a.merek_ringkas) + '</span>' : '') +
                 '<span>Tersedia ' + a.stok + ' unit ' + badge(a.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
-                pickedPreview +
+                dipinjamNote +
+                pickedDetail +
                 '<div class="pm-row pm-push">' +
-                  '<button type="button" class="pm-btn out sm" data-pick-alat="' + a.id + '" ' + (!(a.units || []).length ? 'disabled' : '') + '>' + (qty ? 'Pilih Unit (' + qty + ')' : 'Pilih Unit') + '</button>' +
-                  qtyHtml(qty, 'alat', a.id, demandAlat(a.id) < a.stok) +
+                  '<button type="button" class="pm-btn ' + (qty ? '' : 'out ') + 'sm" style="width:100%;" data-pick-alat="' + a.id + '" ' + (!(a.units || []).length ? 'disabled' : '') + '>' + (qty ? 'Ubah Pilihan Unit (' + qty + ')' : 'Pilih Unit') + '</button>' +
                 '</div>' +
               '</div>';
             }).join('') +
@@ -776,8 +841,69 @@
       const syncFieldsFromDom = () => {
         appEl.querySelectorAll('[data-pm-field]').forEach((el) => {
           const key = el.getAttribute('data-pm-field');
-          if (key) pm.F[key] = el.value;
+          if (!key) return;
+          pm.F[key] = key === 'kelas_prodi' ? el.value.toUpperCase() : el.value;
         });
+      };
+
+      let nimLookupTimer = null;
+      let nimLookupSeq = 0;
+
+      const lookupNimIdentity = (rawNim) => {
+        const nim = String(rawNim || '').trim();
+        const noticeEl = document.getElementById('pm-nim-notice');
+        if (nim.length < 3) {
+          pm.nimNotice = '';
+          pm.nimNoticeTone = '';
+          if (noticeEl) {
+            noticeEl.textContent = 'Jika NIM / NIP pernah meminjam, nama dan kelas otomatis terisi.';
+            noticeEl.className = 'pm-nim-hint';
+          }
+          return;
+        }
+
+        const seq = ++nimLookupSeq;
+        fetch(LOOKUP_NIM_URL + '?nim=' + encodeURIComponent(nim), {
+          headers: { Accept: 'application/json' },
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (seq !== nimLookupSeq || pm.step !== 'identitas') return;
+            const liveNotice = document.getElementById('pm-nim-notice');
+            if (data && data.found) {
+              const upperKelas = String(data.kelas_prodi || '').toUpperCase();
+              pm.F.nama_peminjam = data.nama_peminjam || '';
+              pm.F.kelas_prodi = upperKelas;
+              delete pm.errs.nama_peminjam;
+              delete pm.errs.kelas_prodi;
+
+              const namaInput = document.getElementById('pm_f_nama_peminjam');
+              const kelasInput = document.getElementById('pm_f_kelas_prodi');
+              if (namaInput) {
+                namaInput.value = pm.F.nama_peminjam;
+                namaInput.closest('.pm-fld')?.classList.remove('err');
+              }
+              if (kelasInput) {
+                kelasInput.value = pm.F.kelas_prodi;
+                kelasInput.closest('.pm-fld')?.classList.remove('err');
+              }
+
+              pm.nimNotice = 'Data ditemukan otomatis untuk ' + data.nim_nip + ' (nama & kelas terisi).';
+              pm.nimNoticeTone = 'ok';
+              if (liveNotice) {
+                liveNotice.textContent = pm.nimNotice;
+                liveNotice.className = 'pm-nim-hint is-found';
+              }
+            } else {
+              pm.nimNotice = '';
+              pm.nimNoticeTone = '';
+              if (liveNotice) {
+                liveNotice.textContent = 'Jika NIM / NIP pernah meminjam, nama dan kelas otomatis terisi.';
+                liveNotice.className = 'pm-nim-hint';
+              }
+            }
+          })
+          .catch(() => {});
       };
 
       const render = (keepSearchFocus = false) => {
@@ -790,7 +916,20 @@
         appEl.querySelectorAll('[data-pm-field]').forEach((el) => {
           const key = el.getAttribute('data-pm-field');
           const syncField = () => {
-            pm.F[key] = el.value;
+            if (key === 'kelas_prodi') {
+              const start = el.selectionStart;
+              const end = el.selectionEnd;
+              const upper = el.value.toUpperCase();
+              if (el.value !== upper) {
+                el.value = upper;
+                if (start !== null && end !== null) {
+                  el.setSelectionRange(start, end);
+                }
+              }
+              pm.F[key] = upper;
+            } else {
+              pm.F[key] = el.value;
+            }
             delete pm.errs[key];
           };
           el.addEventListener('input', syncField);
@@ -798,9 +937,22 @@
         });
 
         if (pm.step === 'identitas') {
+          const nimInput = document.getElementById('pm_f_nim_nip');
+          if (nimInput) {
+            nimInput.addEventListener('input', () => {
+              clearTimeout(nimLookupTimer);
+              nimLookupTimer = setTimeout(() => lookupNimIdentity(nimInput.value), 220);
+            });
+            nimInput.addEventListener('change', () => {
+              clearTimeout(nimLookupTimer);
+              lookupNimIdentity(nimInput.value);
+            });
+          }
+
           document.getElementById('pm-identity-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
             syncFieldsFromDom();
+            pm.F.kelas_prodi = String(pm.F.kelas_prodi || '').toUpperCase();
             const errs = {};
             if (!pm.F.nama_peminjam.trim()) errs.nama_peminjam = 'Wajib diisi';
             if (!pm.F.nim_nip.trim()) errs.nim_nip = 'Wajib diisi';
@@ -875,6 +1027,8 @@
               document.getElementById('pm-modal-add')?.addEventListener('click', () => {
                 if (canAddPaket(p)) {
                   pm.pk[String(p.id)] = (pm.pk[String(p.id)] || 0) + 1;
+                  pm.lastAddedKey = 'pkg:' + p.id;
+                  pm.lastAddedLabel = p.nama + ' (' + pm.pk[String(p.id)] + ' paket)';
                   pm.alert = '';
                   closeModal();
                   render();
@@ -889,6 +1043,8 @@
               const p = paketMap[id];
               if (p && canAddPaket(p)) {
                 pm.pk[id] = (pm.pk[id] || 0) + 1;
+                pm.lastAddedKey = 'pkg:' + id;
+                pm.lastAddedLabel = p.nama + ' (' + pm.pk[id] + ' paket)';
                 pm.alert = '';
                 render();
               }
@@ -900,7 +1056,13 @@
               const id = btn.getAttribute('data-dec-pkg');
               const next = (pm.pk[id] || 0) - 1;
               if (next > 0) pm.pk[id] = next;
-              else delete pm.pk[id];
+              else {
+                delete pm.pk[id];
+                if (pm.lastAddedKey === 'pkg:' + id) {
+                  pm.lastAddedKey = '';
+                  pm.lastAddedLabel = '';
+                }
+              }
               pm.alert = '';
               render();
             });
@@ -908,7 +1070,12 @@
 
           appEl.querySelectorAll('[data-del-pkg]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              delete pm.pk[btn.getAttribute('data-del-pkg')];
+              const id = btn.getAttribute('data-del-pkg');
+              delete pm.pk[id];
+              if (pm.lastAddedKey === 'pkg:' + id) {
+                pm.lastAddedKey = '';
+                pm.lastAddedLabel = '';
+              }
               pm.alert = '';
               render();
             });
@@ -993,8 +1160,17 @@
               document.getElementById('pm-unit-cancel')?.addEventListener('click', closeModal);
               document.getElementById('pm-unit-save')?.addEventListener('click', () => {
                 const picked = Array.from(draft);
-                if (picked.length) pm.alatUnits[String(a.id)] = picked;
-                else delete pm.alatUnits[String(a.id)];
+                if (picked.length) {
+                  pm.alatUnits[String(a.id)] = picked;
+                  pm.lastAddedKey = 'alat:' + a.id;
+                  pm.lastAddedLabel = a.nama + ' (' + picked.length + ' unit)';
+                } else {
+                  delete pm.alatUnits[String(a.id)];
+                  if (pm.lastAddedKey === 'alat:' + a.id) {
+                    pm.lastAddedKey = '';
+                    pm.lastAddedLabel = '';
+                  }
+                }
                 pm.alert = '';
                 closeModal();
                 render();
@@ -1017,32 +1193,10 @@
               const next = selectedUnitIds(jenisId).filter((id) => String(id) !== String(uid));
               if (next.length) pm.alatUnits[String(jenisId)] = next;
               else delete pm.alatUnits[String(jenisId)];
-              pm.alert = '';
-              render();
-            });
-          });
-
-          appEl.querySelectorAll('[data-inc-alat]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-inc-alat');
-              const a = alatMap[id];
-              if (!a || demandAlat(id) >= a.stok) return;
-              const current = selectedUnitIds(id);
-              const nextUnit = (a.units || []).find((u) => u.tersedia && !current.includes(String(u.id)));
-              if (!nextUnit) return;
-              pm.alatUnits[String(id)] = [...current, String(nextUnit.id)];
-              pm.alert = '';
-              render();
-            });
-          });
-
-          appEl.querySelectorAll('[data-dec-alat]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-dec-alat');
-              const current = selectedUnitIds(id);
-              const next = current.slice(0, -1);
-              if (next.length) pm.alatUnits[String(id)] = next;
-              else delete pm.alatUnits[String(id)];
+              if (!next.length && pm.lastAddedKey === 'alat:' + jenisId) {
+                pm.lastAddedKey = '';
+                pm.lastAddedLabel = '';
+              }
               pm.alert = '';
               render();
             });
@@ -1050,7 +1204,12 @@
 
           appEl.querySelectorAll('[data-del-alat]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              delete pm.alatUnits[btn.getAttribute('data-del-alat')];
+              const id = btn.getAttribute('data-del-alat');
+              delete pm.alatUnits[id];
+              if (pm.lastAddedKey === 'alat:' + id) {
+                pm.lastAddedKey = '';
+                pm.lastAddedLabel = '';
+              }
               pm.alert = '';
               render();
             });
@@ -1062,6 +1221,8 @@
               const b = bahanMap[id];
               if (b && demandBahan(id) < b.stok) {
                 pm.bahan[id] = (pm.bahan[id] || 0) + 1;
+                pm.lastAddedKey = 'bahan:' + id;
+                pm.lastAddedLabel = b.nama + ' (' + pm.bahan[id] + ' ' + b.satuan + ')';
                 pm.alert = '';
                 render();
               }
@@ -1073,7 +1234,13 @@
               const id = btn.getAttribute('data-dec-bahan');
               const next = (pm.bahan[id] || 0) - 1;
               if (next > 0) pm.bahan[id] = next;
-              else delete pm.bahan[id];
+              else {
+                delete pm.bahan[id];
+                if (pm.lastAddedKey === 'bahan:' + id) {
+                  pm.lastAddedKey = '';
+                  pm.lastAddedLabel = '';
+                }
+              }
               pm.alert = '';
               render();
             });
@@ -1081,7 +1248,12 @@
 
           appEl.querySelectorAll('[data-del-bahan]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              delete pm.bahan[btn.getAttribute('data-del-bahan')];
+              const id = btn.getAttribute('data-del-bahan');
+              delete pm.bahan[id];
+              if (pm.lastAddedKey === 'bahan:' + id) {
+                pm.lastAddedKey = '';
+                pm.lastAddedLabel = '';
+              }
               pm.alert = '';
               render();
             });
@@ -1100,6 +1272,11 @@
             render();
             window.scrollTo(0, 0);
           });
+
+          const freshLine = appEl.querySelector('.pm-cart-line.is-fresh');
+          if (freshLine) {
+            freshLine.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
         }
 
         if (pm.step === 'form') {

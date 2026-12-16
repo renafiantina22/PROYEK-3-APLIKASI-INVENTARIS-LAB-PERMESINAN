@@ -244,6 +244,9 @@ Route::middleware(['auth', 'role:peminjam'])
         Route::get('/', [PeminjamPortalController::class, 'index'])
             ->name('portal');
 
+        Route::get('/cari-nim', [PeminjamPortalController::class, 'lookupNim'])
+            ->name('lookup-nim');
+
         Route::post('/pengajuan', [PeminjamPortalController::class, 'store'])
             ->name('store');
 

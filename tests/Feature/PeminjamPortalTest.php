@@ -260,4 +260,50 @@ class PeminjamPortalTest extends TestCase
 
         $this->assertDatabaseCount('peminjaman', 0);
     }
+
+    public function test_kelas_prodi_disimpan_uppercase_dan_nim_bisa_auto_isi_tiga_field(): void
+    {
+        $peminjam = $this->buatUser('peminjam');
+        $plp = $this->buatUser('plp_teknisi');
+        [, $jenis] = $this->buatKatalog();
+        $today = now()->toDateString();
+
+        $this->actingAs($peminjam)->post(route('peminjam.store'), [
+            'nama_peminjam' => 'Dimas Pratama',
+            'nim_nip' => '231511001',
+            'kelas_prodi' => '2a - d3 teknik mesin',
+            'nama_kelompok' => 'Kelompok Z',
+            'jumlah_anggota' => 5,
+            'jenis_peminjaman' => 'Praktikum di Laboratorium',
+            'tanggal_pinjam' => $today,
+            'waktu_mulai' => '08:00',
+            'waktu_rencana_kembali' => '12:00',
+            'sesi' => 'Sesi Pagi (07.00-12.00)',
+            'alat' => [
+                ['jenis_alat_id' => $jenis->id, 'jumlah' => 1],
+            ],
+        ])->assertRedirect();
+
+        $peminjaman = Peminjaman::firstOrFail();
+        $this->assertSame('2A - D3 TEKNIK MESIN', $peminjaman->kelas_prodi);
+
+        $this->actingAs($peminjam)
+            ->getJson(route('peminjam.lookup-nim', ['nim' => '231511001']))
+            ->assertOk()
+            ->assertExactJson([
+                'found' => true,
+                'nim_nip' => '231511001',
+                'nama_peminjam' => 'Dimas Pratama',
+                'kelas_prodi' => '2A - D3 TEKNIK MESIN',
+            ]);
+
+        $this->actingAs($peminjam)
+            ->getJson(route('peminjam.lookup-nim', ['nim' => '999999999']))
+            ->assertOk()
+            ->assertExactJson(['found' => false]);
+
+        $this->actingAs($plp)
+            ->getJson(route('peminjam.lookup-nim', ['nim' => '231511001']))
+            ->assertForbidden();
+    }
 }

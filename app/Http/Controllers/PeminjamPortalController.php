@@ -10,6 +10,7 @@ use App\Models\PilihanPaket;
 use App\Models\RincianPeminjaman;
 use App\Models\UnitAlat;
 use App\Services\PeminjamanService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -154,6 +155,10 @@ class PeminjamPortalController extends Controller
                 ->values()
                 ->implode(', ');
 
+            $dipinjamCount = $ja->unitAlat
+                ->where('status', 'Dipinjam')
+                ->count();
+
             return [
                 'id' => $ja->id,
                 'kode' => $ja->kode,
@@ -163,6 +168,7 @@ class PeminjamPortalController extends Controller
                 'spesifikasi' => $ja->spesifikasi ?: '-',
                 'merek_ringkas' => $merekRingkas,
                 'stok' => (int) $ja->tersedia_count,
+                'dipinjam_count' => $dipinjamCount,
                 'satuan' => 'unit',
                 'gambar_url' => $fallbackUrl,
                 'units' => $units,
@@ -189,8 +195,32 @@ class PeminjamPortalController extends Controller
             'paketCatalog' => $paketCatalog,
             'alatCatalog' => $alatCatalog,
             'bahanCatalog' => $bahanCatalog,
+            'lookupNimUrl' => route('peminjam.lookup-nim'),
             'oldInput' => $request->session()->getOldInput(),
             'today' => now()->toDateString(),
+        ]);
+    }
+
+    public function lookupNim(Request $request): JsonResponse
+    {
+        $nim = trim((string) $request->query('nim', ''));
+        if ($nim === '') {
+            return response()->json(['found' => false]);
+        }
+
+        $record = Peminjaman::whereRaw('LOWER(nim_nip) = ?', [mb_strtolower($nim, 'UTF-8')])
+            ->latest('id')
+            ->first(['nim_nip', 'nama_peminjam', 'kelas_prodi']);
+
+        if (! $record) {
+            return response()->json(['found' => false]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'nim_nip' => $record->nim_nip,
+            'nama_peminjam' => $record->nama_peminjam,
+            'kelas_prodi' => mb_strtoupper((string) $record->kelas_prodi, 'UTF-8'),
         ]);
     }
 
@@ -218,7 +248,7 @@ class PeminjamPortalController extends Controller
                 'user_id' => $user->id,
                 'nama_peminjam' => trim($validated['nama_peminjam']),
                 'nim_nip' => trim($validated['nim_nip']),
-                'kelas_prodi' => trim($validated['kelas_prodi']),
+                'kelas_prodi' => mb_strtoupper(trim($validated['kelas_prodi']), 'UTF-8'),
                 'nama_kelompok' => filled($validated['nama_kelompok'] ?? null) ? trim($validated['nama_kelompok']) : null,
                 'jumlah_anggota' => $validated['jumlah_anggota'] ?? null,
                 'dosen_pengampu' => filled($validated['dosen_pengampu'] ?? null) ? trim($validated['dosen_pengampu']) : null,
