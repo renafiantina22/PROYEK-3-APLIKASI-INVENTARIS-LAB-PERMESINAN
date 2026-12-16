@@ -14,16 +14,9 @@
         ? $laporan->status_laporan === 'Ditinjau Kalab' && $laporan->status_kalab === 'Belum Ditinjau'
         : $laporan->status === 'Ditinjau Kalab' && $laporan->status_kalab === 'Belum Ditinjau';
     $status = $isInventaris ? $laporan->status_laporan : $laporan->status;
-    $alatItems = $isInventaris ? $laporan->rincianLaporan->filter(fn ($item) => ! str_starts_with(mb_strtolower($item->kategori_salinan), 'bahan habis pakai')) : collect();
-    $bahanItems = $isInventaris ? $laporan->rincianLaporan->filter(fn ($item) => str_starts_with(mb_strtolower($item->kategori_salinan), 'bahan habis pakai')) : collect();
-    $approvedCount = $alatItems->where('tinjauan_kalab', 'Disetujui')->count();
-    $needsCheck = $alatItems->contains(fn ($item) => $item->tinjauan_kalab === 'Perlu Cek');
   @endphp
 
   <div class="stack-16">
-    @if (session('success'))
-      <div class="inline-alert inline-alert-ok" role="status">{{ session('success') }}</div>
-    @endif
     @if ($errors->any())
       <div class="inline-alert inline-alert-danger" role="alert">{{ $errors->first() }}</div>
     @endif
@@ -33,7 +26,7 @@
         <div class="inventory-card-head">
           <div>
             <h2 class="card-title">{{ $laporan->nomor_dokumen }} · {{ $laporan->isi_laporan }}</h2>
-            <p class="meta-note">Periode {{ $laporan->kategori_periode }} · {{ $laporan->periode }} · {{ $approvedCount }}/{{ $alatItems->count() }} alat disetujui</p>
+            <p class="meta-note">Periode {{ $laporan->kategori_periode }} · {{ $laporan->periode }} · <span data-review-progress>{{ $approvedCount }}/{{ $alatItems->total() }}</span> alat disetujui</p>
           </div>
           <span class="badge {{ $menunggu ? 'badge-warn' : ($status === 'Disetujui Kalab' ? 'badge-ok' : 'badge-danger') }}">{{ $status }}</span>
         </div>
@@ -43,13 +36,13 @@
         @endif
       </section>
 
-      <section class="card">
+      <section id="tabel-alat" class="card">
         <div class="inventory-card-head">
           <div>
             <h2 class="card-title">Tinjau alat dalam laporan</h2>
             <p class="meta-note">Periksa snapshot tiap alat. Keputusan akhir dokumen aktif setelah seluruh alat disetujui.</p>
           </div>
-          @if ($menunggu && $alatItems->isNotEmpty())
+          @if ($menunggu && $alatItems->total() > 0)
             <form method="POST" action="{{ route('kalab.persetujuan.approve-all', $laporan->getKey()) }}">
               @csrf <button class="btn btn-outline btn-sm" type="submit">Setujui Semua Alat</button>
             </form>
@@ -64,24 +57,25 @@
                   $hasilClass = $item->tinjauan_kalab === 'Disetujui' ? 'badge-ok' : ($item->tinjauan_kalab === 'Perlu Cek' ? 'badge-danger' : 'badge-neutral');
                   $hasilText = $item->tinjauan_kalab ?: 'Belum Ditinjau';
                 @endphp
-                <tr>
+                <tr id="alat-{{ $item->getKey() }}" data-review-row>
                   <td><strong>{{ $item->nama_item_salinan }}</strong></td>
                   <td>{{ $item->spesifikasi_salinan ?: '—' }}<div class="meta-note">{{ $item->lokasi_salinan ?: 'Lokasi tidak dicatat' }}</div></td>
                   <td>{{ $item->kondisi_stok_salinan ?: '—' }}</td>
                   <td>{{ $item->status_salinan ?: '—' }}</td>
-                  <td><span class="badge {{ $hasilClass }}">{{ $hasilText }}</span></td>
+                  <td><span data-review-badge class="badge {{ $hasilClass }}">{{ $hasilText }}</span></td>
                   <td>
                     @if ($menunggu)
                       <div class="table-actions">
-                        <form method="POST" action="{{ route('kalab.persetujuan.item-review', ['id' => $laporan->getKey(), 'rincianId' => $item->getKey()]) }}">
+                        <form data-review-form method="POST" action="{{ route('kalab.persetujuan.item-review', ['id' => $laporan->getKey(), 'rincianId' => $item->getKey(), 'alat_page' => $alatItems->currentPage(), 'bahan_page' => $bahanItems->currentPage()]) }}">
                           @csrf <input type="hidden" name="tinjauan_kalab" value="Disetujui" />
                           <button class="btn btn-sm {{ $item->tinjauan_kalab === 'Disetujui' ? 'btn-primary' : 'btn-outline' }}" type="submit">Setujui</button>
                         </form>
-                        <form method="POST" action="{{ route('kalab.persetujuan.item-review', ['id' => $laporan->getKey(), 'rincianId' => $item->getKey()]) }}">
+                        <form data-review-form method="POST" action="{{ route('kalab.persetujuan.item-review', ['id' => $laporan->getKey(), 'rincianId' => $item->getKey(), 'alat_page' => $alatItems->currentPage(), 'bahan_page' => $bahanItems->currentPage()]) }}">
                           @csrf <input type="hidden" name="tinjauan_kalab" value="Perlu Cek" />
                           <button class="btn btn-sm {{ $item->tinjauan_kalab === 'Perlu Cek' ? 'btn-danger' : 'btn-outline' }}" type="submit">Perlu Cek</button>
                         </form>
                       </div>
+                      <small data-review-error role="alert" hidden></small>
                     @else
                       <span class="meta-note">Tinjauan ditutup</span>
                     @endif
@@ -93,9 +87,20 @@
             </tbody>
           </table>
         </div>
+        @if ($alatItems->hasPages())
+          <nav class="pagination-wrap table-actions" aria-label="Halaman alat">
+            @if ($alatItems->previousPageUrl())
+              <a class="btn btn-outline btn-sm" href="{{ $alatItems->previousPageUrl() }}#tabel-alat">Sebelumnya</a>
+            @endif
+            <span class="meta-note">Halaman {{ $alatItems->currentPage() }} dari {{ $alatItems->lastPage() }} · {{ $alatItems->firstItem() }}–{{ $alatItems->lastItem() }} dari {{ $alatItems->total() }} alat</span>
+            @if ($alatItems->nextPageUrl())
+              <a class="btn btn-outline btn-sm" href="{{ $alatItems->nextPageUrl() }}#tabel-alat">Berikutnya</a>
+            @endif
+          </nav>
+        @endif
 
-        <div style="margin-top:14px;">
-          <h3 class="section-subhead">Daftar Bahan &amp; Barang Habis Pakai Terlampir ({{ $bahanItems->count() }} jenis bahan)</h3>
+        <div id="tabel-bahan" style="margin-top:14px;">
+          <h3 class="section-subhead">Daftar Bahan &amp; Barang Habis Pakai Terlampir ({{ $bahanItems->total() }} jenis bahan)</h3>
           <div class="table-wrap" style="margin-top:8px;">
             <table>
               <thead><tr><th>Nama Bahan</th><th>Kategori / Sifat</th><th>Spesifikasi</th><th>Lokasi</th><th>Stok Snapshot</th><th>Status</th></tr></thead>
@@ -108,6 +113,17 @@
               </tbody>
             </table>
           </div>
+          @if ($bahanItems->hasPages())
+            <nav class="pagination-wrap table-actions" aria-label="Halaman bahan">
+              @if ($bahanItems->previousPageUrl())
+                <a class="btn btn-outline btn-sm" href="{{ $bahanItems->previousPageUrl() }}#tabel-bahan">Sebelumnya</a>
+              @endif
+              <span class="meta-note">Halaman {{ $bahanItems->currentPage() }} dari {{ $bahanItems->lastPage() }} · {{ $bahanItems->firstItem() }}–{{ $bahanItems->lastItem() }} dari {{ $bahanItems->total() }} bahan</span>
+              @if ($bahanItems->nextPageUrl())
+                <a class="btn btn-outline btn-sm" href="{{ $bahanItems->nextPageUrl() }}#tabel-bahan">Berikutnya</a>
+              @endif
+            </nav>
+          @endif
         </div>
       </section>
 
@@ -118,12 +134,10 @@
           <div class="table-actions">
             <form method="POST" action="{{ route('kalab.persetujuan.decide', $laporan->getKey()) }}">
               @csrf <input type="hidden" name="keputusan" value="Disetujui" />
-              <button class="btn btn-primary" type="submit" {{ $alatItems->isEmpty() || $approvedCount !== $alatItems->count() ? 'disabled' : '' }}>Setujui ({{ $approvedCount }}/{{ $alatItems->count() }} Alat)</button>
+              <button data-final-approve class="btn btn-primary" type="submit" {{ $alatItems->total() === 0 || $approvedCount !== $alatItems->total() ? 'disabled' : '' }}>Setujui ({{ $approvedCount }}/{{ $alatItems->total() }} Alat)</button>
             </form>
           </div>
-          @if ($needsCheck)
-            <div class="inline-alert inline-alert-danger" style="margin-top:12px;">Ada alat yang ditandai Perlu Cek. Catatan revisi wajib diisi sebelum mengembalikan laporan.</div>
-          @endif
+          <div data-needs-check class="inline-alert inline-alert-danger {{ $needsCheck ? '' : 'hidden' }}" style="margin-top:12px;">Ada alat yang ditandai Perlu Cek. Catatan revisi wajib diisi sebelum mengembalikan laporan.</div>
           <form method="POST" action="{{ route('kalab.persetujuan.decide', $laporan->getKey()) }}" style="margin-top:14px;">
             @csrf <input type="hidden" name="keputusan" value="Perlu Revisi" />
             <div class="field-group" style="margin-bottom:10px;">
@@ -193,3 +207,53 @@
     </section>
   </div>
 @endsection
+
+@push('scripts')
+  <script>
+    (() => {
+      let saving = false;
+      document.querySelectorAll('[data-review-form]').forEach((form) => {
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          if (saving) return;
+          saving = true;
+          const row = form.closest('[data-review-row]');
+          const error = row.querySelector('[data-review-error]');
+          error.hidden = true;
+          try {
+            const response = await fetch(form.action, {
+              method: 'POST',
+              body: new FormData(form),
+              headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!response.ok) throw new Error('Tinjauan gagal disimpan. Silakan coba lagi.');
+            const data = await response.json();
+            const badge = row.querySelector('[data-review-badge]');
+            badge.textContent = data.tinjauan;
+            badge.className = 'badge ' + (data.tinjauan === 'Disetujui' ? 'badge-ok' : 'badge-danger');
+            row.querySelectorAll('[data-review-form]').forEach((itemForm) => {
+              const value = itemForm.querySelector('[name="tinjauan_kalab"]').value;
+              const button = itemForm.querySelector('button');
+              button.classList.remove('btn-primary', 'btn-danger', 'btn-outline');
+              button.classList.add(value === data.tinjauan ? (value === 'Disetujui' ? 'btn-primary' : 'btn-danger') : 'btn-outline');
+            });
+            const progress = document.querySelector('[data-review-progress]');
+            progress.textContent = data.approvedCount + '/' + data.totalCount;
+            const approve = document.querySelector('[data-final-approve]');
+            if (approve) {
+              approve.textContent = 'Setujui (' + data.approvedCount + '/' + data.totalCount + ' Alat)';
+              approve.disabled = data.totalCount === 0 || data.approvedCount !== data.totalCount;
+            }
+            const notice = document.querySelector('[data-needs-check]');
+            if (notice) notice.classList.toggle('hidden', !data.needsCheck);
+          } catch (failure) {
+            error.textContent = failure.message || 'Tinjauan gagal disimpan. Silakan coba lagi.';
+            error.hidden = false;
+          } finally {
+            saving = false;
+          }
+        });
+      });
+    })();
+  </script>
+@endpush

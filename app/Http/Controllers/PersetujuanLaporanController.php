@@ -11,6 +11,7 @@ use App\Models\RincianLaporan;
 use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,12 +72,28 @@ class PersetujuanLaporanController extends Controller
     public function show(string $jenis, int $id): View
     {
         $laporan = $this->findLaporan($jenis, $id);
+        $alatItems = null;
+        $bahanItems = null;
+        $approvedCount = 0;
+        $needsCheck = false;
+
+        if ($jenis === 'inventaris') {
+            $alatQuery = $laporan->rincianLaporan()
+                ->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
+            $approvedCount = (clone $alatQuery)->where('tinjauan_kalab', 'Disetujui')->count();
+            $needsCheck = (clone $alatQuery)->where('tinjauan_kalab', 'Perlu Cek')->exists();
+            $alatItems = $alatQuery->orderBy('id_rincian_lap')->paginate(25, ['*'], 'alat_page')->withQueryString();
+            $bahanItems = $laporan->rincianLaporan()
+                ->where('kategori_salinan', 'like', 'Bahan habis pakai%')
+                ->orderBy('id_rincian_lap')->paginate(25, ['*'], 'bahan_page')->withQueryString();
+        }
+
         $riwayat = $laporan->keputusanPersetujuan()
             ->with('kalab.user')
             ->latest('waktu')
             ->get();
 
-        return view('kalab.persetujuan.show', compact('jenis', 'laporan', 'riwayat'));
+        return view('kalab.persetujuan.show', compact('jenis', 'laporan', 'riwayat', 'alatItems', 'bahanItems', 'approvedCount', 'needsCheck'));
     }
 
     public function showInventaris(int $id): View
@@ -104,7 +121,7 @@ class PersetujuanLaporanController extends Controller
         StoreTinjauanRincianLaporanRequest $request,
         int $laporanId,
         int $rincianId
-    ): RedirectResponse {
+    ): RedirectResponse|JsonResponse {
         $laporan = LaporanInventaris::query()
             ->where('status_laporan', 'Ditinjau Kalab')
             ->where('status_kalab', 'Belum Ditinjau')
@@ -120,9 +137,24 @@ class PersetujuanLaporanController extends Controller
             'Meninjau item ' . $namaItem . ' pada laporan ' . $laporan->nomor_dokumen . ': ' . $request->validated('tinjauan_kalab')
         );
 
-        return redirect()
-            ->route('kalab.persetujuan.show', $laporan->getKey())
-            ->with('success', 'Hasil tinjauan item berhasil disimpan.');
+        if ($request->expectsJson()) {
+            $alat = $laporan->rincianLaporan()->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
+
+            return response()->json([
+                'tinjauan' => $rincian->tinjauan_kalab,
+                'approvedCount' => (clone $alat)->where('tinjauan_kalab', 'Disetujui')->count(),
+                'totalCount' => (clone $alat)->count(),
+                'needsCheck' => (clone $alat)->where('tinjauan_kalab', 'Perlu Cek')->exists(),
+            ]);
+        }
+
+        $url = route('kalab.persetujuan.show', [
+            'id' => $laporan->getKey(),
+            'alat_page' => $request->query('alat_page', 1),
+            'bahan_page' => $request->query('bahan_page', 1),
+        ]);
+
+        return redirect()->to($url . '#alat-' . $rincianId);
     }
 
     public function approveAllItems(Request $request, int $laporanId): RedirectResponse
@@ -243,7 +275,7 @@ class PersetujuanLaporanController extends Controller
     {
         if ($jenis === 'inventaris') {
             $query = LaporanInventaris::query()
-                ->with(['admin.user', 'rincianLaporan.bahanHabisPakai', 'keputusanPersetujuan.kalab.user'])
+                ->with(['admin.user', 'keputusanPersetujuan.kalab.user'])
                 ->whereKey($id);
         } elseif ($jenis === 'kerusakan') {
             $query = LaporanKerusakan::query()
