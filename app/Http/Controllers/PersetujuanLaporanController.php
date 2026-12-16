@@ -82,7 +82,7 @@ class PersetujuanLaporanController extends Controller
                 ->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
             $approvedCount = (clone $alatQuery)->where('tinjauan_kalab', 'Disetujui')->count();
             $needsCheck = (clone $alatQuery)->where('tinjauan_kalab', 'Perlu Cek')->exists();
-            $alatItems = $alatQuery->orderBy('id_rincian_lap')->paginate(25, ['*'], 'alat_page')->withQueryString();
+            $alatItems = $alatQuery->orderBy('id_rincian_lap')->get();
             $bahanItems = $laporan->rincianLaporan()
                 ->where('kategori_salinan', 'like', 'Bahan habis pakai%')
                 ->orderBy('id_rincian_lap')->paginate(25, ['*'], 'bahan_page')->withQueryString();
@@ -150,7 +150,6 @@ class PersetujuanLaporanController extends Controller
 
         $url = route('kalab.persetujuan.show', [
             'id' => $laporan->getKey(),
-            'alat_page' => $request->query('alat_page', 1),
             'bahan_page' => $request->query('bahan_page', 1),
         ]);
 
