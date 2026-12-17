@@ -7,7 +7,7 @@ use App\Http\Requests\StoreTinjauanRincianLaporanRequest;
 use App\Models\KeputusanPersetujuan;
 use App\Models\LaporanInventaris;
 use App\Models\LaporanKerusakan;
-use App\Models\RincianLaporan;
+use App\Services\LaporanInventarisReportService;
 use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 class PersetujuanLaporanController extends Controller
 {
-    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+    public function __construct(
+        private readonly LogAktivitasService $logAktivitasService,
+        private readonly LaporanInventarisReportService $reportService
+    ) {}
 
     public function index(): View
     {
@@ -30,14 +33,16 @@ class PersetujuanLaporanController extends Controller
             ->withCount([
                 'rincianLaporan as jumlah_alat' => fn ($query) => $query->where('kategori_salinan', 'not like', 'Bahan habis pakai%'),
                 'rincianLaporan as jumlah_bahan' => fn ($query) => $query->where('kategori_salinan', 'like', 'Bahan habis pakai%'),
-                'rincianLaporan as alat_ditinjau' => fn ($query) => $query
-                    ->where('kategori_salinan', 'not like', 'Bahan habis pakai%')
-                    ->whereNotNull('tinjauan_kalab'),
             ])
             ->oldest('created_at')
             ->get();
 
-        return view('kalab.persetujuan.index', compact('laporanInventaris'));
+        $reviewSummaries = [];
+        foreach ($laporanInventaris as $laporan) {
+            $reviewSummaries[$laporan->getKey()] = $this->reportService->ringkasanTinjauan($laporan);
+        }
+
+        return view('kalab.persetujuan.index', compact('laporanInventaris', 'reviewSummaries'));
     }
 
     public function damageQueue(): View
@@ -72,20 +77,10 @@ class PersetujuanLaporanController extends Controller
     public function show(string $jenis, int $id): View
     {
         $laporan = $this->findLaporan($jenis, $id);
-        $alatItems = null;
-        $bahanItems = null;
-        $approvedCount = 0;
-        $needsCheck = false;
+        $dataLaporan = null;
 
         if ($jenis === 'inventaris') {
-            $alatQuery = $laporan->rincianLaporan()
-                ->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
-            $approvedCount = (clone $alatQuery)->where('tinjauan_kalab', 'Disetujui')->count();
-            $needsCheck = (clone $alatQuery)->where('tinjauan_kalab', 'Perlu Cek')->exists();
-            $alatItems = $alatQuery->orderBy('id_rincian_lap')->get();
-            $bahanItems = $laporan->rincianLaporan()
-                ->where('kategori_salinan', 'like', 'Bahan habis pakai%')
-                ->orderBy('id_rincian_lap')->paginate(25, ['*'], 'bahan_page')->withQueryString();
+            $dataLaporan = $this->reportService->siapkanDataLaporan($laporan);
         }
 
         $riwayat = $laporan->keputusanPersetujuan()
@@ -93,7 +88,7 @@ class PersetujuanLaporanController extends Controller
             ->latest('waktu')
             ->get();
 
-        return view('kalab.persetujuan.show', compact('jenis', 'laporan', 'riwayat', 'alatItems', 'bahanItems', 'approvedCount', 'needsCheck'));
+        return view('kalab.persetujuan.show', compact('jenis', 'laporan', 'riwayat', 'dataLaporan'));
     }
 
     public function showInventaris(int $id): View
@@ -127,9 +122,7 @@ class PersetujuanLaporanController extends Controller
             ->where('status_kalab', 'Belum Ditinjau')
             ->findOrFail($laporanId);
 
-        $rincian = $laporan->rincianLaporan()
-            ->where('kategori_salinan', 'not like', 'Bahan habis pakai%')
-            ->findOrFail($rincianId);
+        $rincian = $this->reportService->queryItemTinjauan($laporan)->findOrFail($rincianId);
         $namaItem = $rincian->nama_item_salinan;
         $rincian->update($request->validated());
         $this->logAktivitasService->catat(
@@ -138,22 +131,19 @@ class PersetujuanLaporanController extends Controller
         );
 
         if ($request->expectsJson()) {
-            $alat = $laporan->rincianLaporan()->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
+            $ringkasan = $this->reportService->ringkasanTinjauan($laporan);
 
             return response()->json([
                 'tinjauan' => $rincian->tinjauan_kalab,
-                'approvedCount' => (clone $alat)->where('tinjauan_kalab', 'Disetujui')->count(),
-                'totalCount' => (clone $alat)->count(),
-                'needsCheck' => (clone $alat)->where('tinjauan_kalab', 'Perlu Cek')->exists(),
+                'approvedCount' => $ringkasan['approved'],
+                'totalCount' => $ringkasan['total'],
+                'needsCheck' => $ringkasan['needs_check'],
+                'canApproveEmpty' => $ringkasan['can_approve_empty'],
+                'labelTitle' => $ringkasan['label_title'],
             ]);
         }
 
-        $url = route('kalab.persetujuan.show', [
-            'id' => $laporan->getKey(),
-            'bahan_page' => $request->query('bahan_page', 1),
-        ]);
-
-        return redirect()->to($url . '#alat-' . $rincianId);
+        return redirect()->route('kalab.persetujuan.show', $laporan->getKey());
     }
 
     public function approveAllItems(Request $request, int $laporanId): RedirectResponse
@@ -163,24 +153,26 @@ class PersetujuanLaporanController extends Controller
             ->where('status_kalab', 'Belum Ditinjau')
             ->findOrFail($laporanId);
 
-        $jumlahAlat = $laporan->rincianLaporan()->where('kategori_salinan', 'not like', 'Bahan habis pakai%')->count();
-        if ($jumlahAlat === 0) {
+        $query = $this->reportService->queryItemTinjauan($laporan);
+        $variant = $this->reportService->deteksiVarian((string) $laporan->isi_laporan);
+        $label = $this->reportService->labelItemTinjauan($variant);
+        $jumlahItem = (clone $query)->count();
+
+        if ($jumlahItem === 0) {
             throw ValidationException::withMessages([
-                'tinjauan_kalab' => 'Tidak ada snapshot alat yang dapat ditinjau pada laporan ini.',
+                'tinjauan_kalab' => 'Tidak ada snapshot ' . $label . ' yang dapat ditinjau pada laporan ini.',
             ]);
         }
 
-        $laporan->rincianLaporan()
-            ->where('kategori_salinan', 'not like', 'Bahan habis pakai%')
-            ->update(['tinjauan_kalab' => 'Disetujui']);
+        (clone $query)->update(['tinjauan_kalab' => 'Disetujui']);
         $this->logAktivitasService->catat(
             $request->user(),
-            'Menyetujui seluruh item alat pada laporan ' . $laporan->nomor_dokumen
+            'Menyetujui seluruh item ' . $label . ' pada laporan ' . $laporan->nomor_dokumen
         );
 
         return redirect()
             ->route('kalab.persetujuan.show', $laporan->getKey())
-            ->with('success', 'Semua snapshot alat ditandai Disetujui. Kalab masih perlu mengirim keputusan akhir dokumen.');
+            ->with('success', 'Semua snapshot ' . $label . ' ditandai Disetujui. Kalab masih perlu mengirim keputusan akhir dokumen.');
     }
 
     public function decide(StoreKeputusanLaporanRequest $request, string $jenis, int $id): RedirectResponse
@@ -207,16 +199,13 @@ class PersetujuanLaporanController extends Controller
             }
 
             if ($jenis === 'inventaris' && $keputusan === 'Disetujui') {
-                $alat = $laporan->rincianLaporan()->where('kategori_salinan', 'not like', 'Bahan habis pakai%');
-                $totalAlat = (clone $alat)->count();
-                $belumDisetujui = (clone $alat)->where(function ($query) {
-                    $query->whereNull('tinjauan_kalab')
-                        ->orWhere('tinjauan_kalab', '<>', 'Disetujui');
-                })->count();
+                $ringkasan = $this->reportService->ringkasanTinjauan($laporan);
+                $kosongTidakBoleh = $ringkasan['total'] === 0 && ! $ringkasan['can_approve_empty'];
+                $belumLengkap = $ringkasan['approved'] !== $ringkasan['total'];
 
-                if ($totalAlat === 0 || $belumDisetujui > 0) {
+                if ($kosongTidakBoleh || $belumLengkap) {
                     throw ValidationException::withMessages([
-                        'keputusan' => 'Tinjau dan setujui seluruh alat pada laporan sebelum menyetujui dokumen.',
+                        'keputusan' => 'Tinjau dan setujui seluruh ' . $ringkasan['label'] . ' pada laporan sebelum menyetujui dokumen.',
                     ]);
                 }
             }
@@ -274,7 +263,7 @@ class PersetujuanLaporanController extends Controller
     {
         if ($jenis === 'inventaris') {
             $query = LaporanInventaris::query()
-                ->with(['admin.user', 'keputusanPersetujuan.kalab.user'])
+                ->with(['admin.user', 'rincianLaporan', 'keputusanPersetujuan.kalab.user'])
                 ->whereKey($id);
         } elseif ($jenis === 'kerusakan') {
             $query = LaporanKerusakan::query()

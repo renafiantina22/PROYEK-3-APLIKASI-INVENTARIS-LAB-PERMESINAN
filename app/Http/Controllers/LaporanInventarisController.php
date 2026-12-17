@@ -7,6 +7,7 @@ use App\Models\BahanHabisPakai;
 use App\Models\LaporanInventaris;
 use App\Models\RincianLaporan;
 use App\Models\UnitAlat;
+use App\Services\LaporanInventarisReportService;
 use App\Services\LogAktivitasService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 class LaporanInventarisController extends Controller
 {
-    public function __construct(private readonly LogAktivitasService $logAktivitasService) {}
+    public function __construct(
+        private readonly LogAktivitasService $logAktivitasService,
+        private readonly LaporanInventarisReportService $reportService
+    ) {}
 
     private const LAPORAN_OPTIONS = [
         'Inventaris seluruh alat dan bahan laboratorium',
@@ -94,9 +98,11 @@ class LaporanInventarisController extends Controller
         $laporanInventaris->load([
             'admin.user',
             'rincianLaporan.bahanHabisPakai',
+            'keputusanPersetujuan.kalab.user',
         ]);
+        $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
 
-        return view('laporan-inventaris.show', compact('laporanInventaris'));
+        return view('laporan-inventaris.show', compact('laporanInventaris', 'dataLaporan'));
     }
 
     public function tracking(LaporanInventaris $laporanInventaris): View

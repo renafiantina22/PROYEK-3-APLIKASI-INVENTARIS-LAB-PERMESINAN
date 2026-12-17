@@ -15,17 +15,33 @@
     <p class="page-subtitle">{{ $laporanInventaris->count() }} laporan menunggu tinjauan.</p>
     @forelse ($laporanInventaris as $laporan)
       @php
+        $summary = $reviewSummaries[$laporan->getKey()] ?? [
+            'variant' => 'seluruh',
+            'label' => 'alat',
+            'total' => (int) $laporan->jumlah_alat,
+            'reviewed' => 0,
+            'approved' => 0,
+            'can_approve_empty' => false,
+        ];
+        $totalItem = (int) $summary['total'];
+        $ditinjau = (int) $summary['reviewed'];
         $totalAlat = (int) $laporan->jumlah_alat;
-        $ditinjau = (int) $laporan->alat_ditinjau;
         $totalBahan = (int) $laporan->jumlah_bahan;
+        $metaRingkas = match ($summary['variant']) {
+            'stok_bahan' => $totalBahan . ' jenis bahan',
+            'kondisi_alat' => $totalAlat . ' unit alat',
+            'rusak_peminjaman' => $totalItem . ' alat bermasalah',
+            default => $totalAlat . ' unit alat · ' . $totalBahan . ' jenis bahan',
+        };
+        $progresSelesai = ($totalItem > 0 && $ditinjau === $totalItem) || ($totalItem === 0 && ! empty($summary['can_approve_empty']));
       @endphp
       <a href="{{ route('kalab.persetujuan.show', $laporan->getKey()) }}" class="card kalab-review-row">
         <div class="kalab-review-copy">
           <strong>{{ $laporan->nomor_dokumen }} · {{ $laporan->isi_laporan }}</strong>
-          <div class="meta-note kalab-review-meta">Periode: {{ $laporan->periode }} · {{ $totalAlat }} unit alat · {{ $totalBahan }} jenis bahan</div>
+          <div class="meta-note kalab-review-meta">Periode: {{ $laporan->periode }} · {{ $metaRingkas }}</div>
         </div>
         <div class="table-actions kalab-review-actions">
-          <span class="badge {{ $ditinjau === $totalAlat && $totalAlat > 0 ? 'badge-ok' : 'badge-warn' }}">Progres: {{ $ditinjau }}/{{ $totalAlat }} alat ditinjau</span>
+          <span class="badge {{ $progresSelesai ? 'badge-ok' : 'badge-warn' }}">Progres: {{ $ditinjau }}/{{ $totalItem }} {{ $summary['label'] }} ditinjau</span>
           <span class="badge badge-warn">Ditinjau Kalab</span>
           <span class="kalab-review-link">Lihat Detail</span>
         </div>

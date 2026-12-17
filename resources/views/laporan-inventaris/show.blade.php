@@ -28,6 +28,8 @@
         <div><dt>Status tinjauan Kalab</dt><dd>{{ $laporanInventaris->status_kalab ?: 'Belum ditinjau' }}</dd></div>
         <div><dt>Keputusan Kalab</dt><dd>{{ $laporanInventaris->keputusan_kalab ?: 'Belum ada keputusan' }}</dd></div>
         <div><dt>Catatan revisi</dt><dd>{{ $laporanInventaris->catatan_revisi ?: '—' }}</dd></div>
+        <div><dt>{{ $dataLaporan['meta'][2][2] }}</dt><dd>{{ $dataLaporan['meta'][2][3] }}</dd></div>
+        <div><dt>{{ $dataLaporan['meta'][3][2] }}</dt><dd>{{ $dataLaporan['meta'][3][3] }}</dd></div>
       </dl>
 
       @if ($laporanInventaris->catatan_pengantar)
@@ -38,36 +40,11 @@
       @endif
     </section>
 
-    <section class="card">
-      <div class="inventory-card-head">
-        <div>
-          <h2 class="card-title">Snapshot rincian inventaris</h2>
-          <p class="meta-note">Nilai di bawah adalah salinan keadaan inventaris ketika laporan dibuat.</p>
-        </div>
-        <span class="badge badge-neutral">{{ $laporanInventaris->rincianLaporan->count() }} item</span>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Nama item</th><th>Kategori</th><th>Spesifikasi</th><th>Lokasi saat laporan</th><th>Kondisi / stok</th><th>Status saat laporan</th></tr>
-          </thead>
-          <tbody>
-            @forelse ($laporanInventaris->rincianLaporan as $rincian)
-              <tr>
-                <td><strong>{{ $rincian->nama_item_salinan }}</strong></td>
-                <td>{{ $rincian->kategori_salinan }}</td>
-                <td>{{ $rincian->spesifikasi_salinan ?: '—' }}</td>
-                <td>{{ $rincian->lokasi_salinan ?: '—' }}</td>
-                <td>{{ $rincian->kondisi_stok_salinan ?: '—' }}</td>
-                <td>{{ $rincian->status_salinan ?: '—' }}</td>
-              </tr>
-            @empty
-              <tr><td colspan="6" class="inventory-empty-cell">Belum ada rincian snapshot pada laporan ini.</td></tr>
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-    </section>
+    @include('partials.laporan-inventaris-sections', [
+      'dataLaporan' => $dataLaporan,
+      'laporan' => $laporanInventaris,
+      'canReview' => false,
+      'menunggu' => false,
+    ])
   </div>
 @endsection
