@@ -82,6 +82,7 @@
       const OLD_INPUT = @json($oldInput);
       const TODAY = @json($today);
       const HAS_SERVER_ERRORS = @json($errors->any());
+      const SERVER_ERRORS = @json($errors->getMessages());
 
       const appEl = document.getElementById('pm-app');
       const modalOverlay = document.getElementById('pm-modal-overlay');
@@ -140,13 +141,32 @@
         });
       }
 
+      const serverErrMap = (!Array.isArray(SERVER_ERRORS) && SERVER_ERRORS && typeof SERVER_ERRORS === 'object')
+        ? SERVER_ERRORS
+        : {};
+      const initialErrs = {};
+      Object.entries(serverErrMap).forEach(([k, msgs]) => {
+        if (Array.isArray(msgs) && msgs.length) initialErrs[k] = String(msgs[0]);
+      });
+
+      const identityErrKeys = ['nama_peminjam', 'nim_nip', 'kelas_prodi', 'dosen_pengampu', 'mata_kuliah'];
+      const formErrKeys = ['jenis_peminjaman', 'tanggal_pinjam', 'waktu_mulai', 'tanggal_rencana_kembali', 'waktu_rencana_kembali', 'sesi', 'tujuan_lokasi', 'penanggung_jawab', 'laboratorium_peminjam', 'info_surat', 'jaminan', 'catatan'];
+      const initialStep = HAS_SERVER_ERRORS
+        ? (initialErrs.items
+          ? 'katalog'
+          : (identityErrKeys.some((k) => initialErrs[k])
+            ? 'identitas'
+            : (formErrKeys.some((k) => initialErrs[k]) || OLD_INPUT.jenis_peminjaman ? 'form' : 'identitas')))
+        : 'identitas';
+
       const pm = {
-        step: HAS_SERVER_ERRORS && OLD_INPUT.jenis_peminjaman ? 'form' : 'identitas',
+        step: initialStep,
         q: '',
         filter: 'Semua',
         openPkg: {},
-        alert: '',
-        errs: {},
+        alert: initialErrs.items || '',
+        errs: initialErrs,
+        isSubmitting: false,
         nimNotice: '',
         nimNoticeTone: '',
         lastAddedKey: '',
@@ -342,6 +362,11 @@
       modalClose.addEventListener('click', closeModal);
       modalOverlay.addEventListener('click', (e) => {
         if (e.target === modalOverlay) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modalOverlay.classList.contains('hidden')) {
+          closeModal();
+        }
       });
 
       const fieldHtml = (name, label, ph, type, req, listId, extraClass, helperHtml) => {
@@ -786,14 +811,15 @@
               '</section>' +
             '</div>' +
             '<div class="pm-confirm-actions">' +
-              '<button type="button" class="pm-btn out" id="pm-edit-form">Ubah Pengajuan</button>' +
-              '<button type="button" class="pm-btn" id="pm-confirm-submit">Konfirmasi &amp; Kirim Pengajuan</button>' +
+              '<button type="button" class="pm-btn out" id="pm-edit-form" ' + (pm.isSubmitting ? 'disabled' : '') + '>Ubah Pengajuan</button>' +
+              '<button type="button" class="pm-btn" id="pm-confirm-submit" ' + (pm.isSubmitting ? 'disabled' : '') + '>' + (pm.isSubmitting ? 'Mengirim Pengajuan...' : 'Konfirmasi &amp; Kirim Pengajuan') + '</button>' +
             '</div>' +
           '</div>' +
         '</main>';
       };
 
       const submitRealForm = () => {
+        if (pm.isSubmitting) return;
         const problem = stockProblem();
         if (problem) {
           pm.alert = problem;
@@ -801,6 +827,15 @@
           render();
           return;
         }
+
+        pm.isSubmitting = true;
+        const submitBtn = document.getElementById('pm-confirm-submit');
+        const editBtn = document.getElementById('pm-edit-form');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Mengirim Pengajuan...';
+        }
+        if (editBtn) editBtn.disabled = true;
 
         const addHidden = (name, value) => {
           if (value === null || value === undefined || value === '') return;
@@ -878,7 +913,10 @@
         fetch(LOOKUP_NIM_URL + '?nim=' + encodeURIComponent(nim), {
           headers: { Accept: 'application/json' },
         })
-          .then((res) => (res.ok ? res.json() : null))
+          .then((res) => {
+            if (!res.ok) throw new Error('Lookup failed');
+            return res.json();
+          })
           .then((data) => {
             if (seq !== nimLookupSeq || pm.step !== 'identitas') return;
             const liveNotice = document.getElementById('pm-nim-notice');
@@ -915,7 +953,16 @@
               }
             }
           })
-          .catch(() => {});
+          .catch(() => {
+            if (seq !== nimLookupSeq || pm.step !== 'identitas') return;
+            const liveNotice = document.getElementById('pm-nim-notice');
+            pm.nimNotice = 'Gagal memeriksa NIM otomatis; silakan isi nama dan kelas secara manual.';
+            pm.nimNoticeTone = '';
+            if (liveNotice) {
+              liveNotice.textContent = pm.nimNotice;
+              liveNotice.className = 'pm-nim-hint';
+            }
+          });
       };
 
       const render = (keepSearchFocus = false) => {

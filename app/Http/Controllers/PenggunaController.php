@@ -175,6 +175,15 @@ class PenggunaController extends Controller
 
         $validated = $request->validate($rules);
 
+        if (
+            $this->isLastActiveAdmin($pengguna)
+            && ($validated['tipe_akun'] !== 'admin' || $validated['status'] !== 'Aktif')
+        ) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Minimal harus ada satu akun Admin berstatus Aktif yang tersisa.');
+        }
+
         try {
             DB::transaction(function () use ($pengguna, $validated, $request, $usernameSebelumnya, $namaSebelumnya, $roleSebelumnya, $labelRoleSebelumnya, $statusSebelumnya) {
                 $peranId = PeranPengguna::where('kode', $validated['tipe_akun'])->value('id');
@@ -235,6 +244,11 @@ class PenggunaController extends Controller
                 ->with('error', 'Akun yang sedang digunakan tidak dapat dinonaktifkan.');
         }
 
+        if ($this->isLastActiveAdmin($pengguna)) {
+            return redirect()->route('pengguna.index')
+                ->with('error', 'Minimal harus ada satu akun Admin berstatus Aktif yang tersisa.');
+        }
+
         DB::transaction(function () use ($pengguna, $request): void {
             $pengguna->status = $pengguna->status === 'Aktif' ? 'Nonaktif' : 'Aktif';
             $pengguna->save();
@@ -255,6 +269,11 @@ class PenggunaController extends Controller
                 ->with('error', 'Akun yang sedang digunakan tidak dapat dihapus.');
         }
 
+        if ($this->isLastActiveAdmin($pengguna)) {
+            return redirect()->route('pengguna.index')
+                ->with('error', 'Akun Admin aktif terakhir tidak dapat dihapus.');
+        }
+
         $nama = $pengguna->name;
 
         try {
@@ -272,6 +291,21 @@ class PenggunaController extends Controller
 
         return redirect()->route('pengguna.index')
             ->with('success', "Akun {$nama} berhasil dihapus.");
+    }
+
+    /**
+     * Memeriksa apakah akun target merupakan satu-satunya Admin berstatus Aktif yang tersisa.
+     */
+    private function isLastActiveAdmin(User $pengguna): bool
+    {
+        if ($pengguna->tipe_akun !== 'admin' || $pengguna->status !== 'Aktif') {
+            return false;
+        }
+
+        return User::where('tipe_akun', 'admin')
+            ->where('status', 'Aktif')
+            ->whereKeyNot($pengguna->id)
+            ->doesntExist();
     }
 
     private function syncSpecialization(User $user, array $validated): void

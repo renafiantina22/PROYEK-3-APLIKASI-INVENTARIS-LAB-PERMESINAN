@@ -205,6 +205,12 @@ class AlatController extends Controller
 
         $status = $validated['status'] ?? $unitAlat->status;
 
+        if ($unitAlat->status === 'Dipinjam' && $status !== 'Dipinjam') {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Status unit yang sedang dipinjam tidak dapat diubah langsung; selesaikan melalui proses pengembalian.');
+        }
+
         $unitAlat->update([
             'kode_inventaris' => $validated['kode_inventaris'],
             'jenis_alat_id' => $jenisAlatId,

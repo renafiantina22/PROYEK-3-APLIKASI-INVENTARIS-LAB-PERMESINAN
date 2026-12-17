@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class PeminjamPortalController extends Controller
 {
@@ -234,87 +235,95 @@ class PeminjamPortalController extends Controller
             ? $validated['tanggal_pinjam']
             : $validated['tanggal_rencana_kembali'];
 
-        $peminjaman = DB::transaction(function () use (
-            $validated,
-            $selectedPakets,
-            $selectedAlats,
-            $selectedBahans,
-            $user,
-            $tanggalKembali
-        ) {
-            $peminjaman = Peminjaman::create([
-                'kode_peminjaman' => $this->generateKodePeminjaman(),
-                'peminjam_id' => $user->peminjam?->id,
-                'user_id' => $user->id,
-                'nama_peminjam' => trim($validated['nama_peminjam']),
-                'nim_nip' => trim($validated['nim_nip']),
-                'kelas_prodi' => mb_strtoupper(trim($validated['kelas_prodi']), 'UTF-8'),
-                'nama_kelompok' => filled($validated['nama_kelompok'] ?? null) ? trim($validated['nama_kelompok']) : null,
-                'jumlah_anggota' => $validated['jumlah_anggota'] ?? null,
-                'dosen_pengampu' => filled($validated['dosen_pengampu'] ?? null) ? trim($validated['dosen_pengampu']) : null,
-                'mata_kuliah' => filled($validated['mata_kuliah'] ?? null) ? trim($validated['mata_kuliah']) : null,
-                'jenis_peminjaman' => $validated['jenis_peminjaman'],
-                'tanggal_pinjam' => $validated['tanggal_pinjam'],
-                'waktu_mulai' => $validated['waktu_mulai'],
-                'tanggal_rencana_kembali' => $tanggalKembali,
-                'waktu_rencana_kembali' => $validated['waktu_rencana_kembali'],
-                'sesi' => $validated['jenis_peminjaman'] === self::JENIS_OPTIONS[0] ? ($validated['sesi'] ?? null) : null,
-                'tujuan_lokasi' => filled($validated['tujuan_lokasi'] ?? null) ? trim($validated['tujuan_lokasi']) : null,
-                'penanggung_jawab' => filled($validated['penanggung_jawab'] ?? null) ? trim($validated['penanggung_jawab']) : null,
-                'laboratorium_peminjam' => filled($validated['laboratorium_peminjam'] ?? null) ? trim($validated['laboratorium_peminjam']) : null,
-                'info_surat' => filled($validated['info_surat'] ?? null) ? trim($validated['info_surat']) : null,
-                'jaminan' => filled($validated['jaminan'] ?? null) ? trim($validated['jaminan']) : null,
-                'catatan' => filled($validated['catatan'] ?? null) ? trim($validated['catatan']) : null,
-                'status' => 'Diajukan',
-            ]);
-
-            foreach ($selectedPakets as $pkgEntry) {
-                $paket = $pkgEntry['model'];
-                $qtyPaket = $pkgEntry['jumlah_paket'];
-
-                $pilihan = PilihanPaket::create([
-                    'peminjaman_id' => $peminjaman->id,
-                    'paket_praktikum_id' => $paket->id,
-                    'jumlah_paket' => $qtyPaket,
+        try {
+            $peminjaman = DB::transaction(function () use (
+                $validated,
+                $selectedPakets,
+                $selectedAlats,
+                $selectedBahans,
+                $user,
+                $tanggalKembali
+            ) {
+                $peminjaman = Peminjaman::create([
+                    'kode_peminjaman' => $this->generateKodePeminjaman(),
+                    'peminjam_id' => $user->peminjam?->id,
+                    'user_id' => $user->id,
+                    'nama_peminjam' => trim($validated['nama_peminjam']),
+                    'nim_nip' => trim($validated['nim_nip']),
+                    'kelas_prodi' => mb_strtoupper(trim($validated['kelas_prodi']), 'UTF-8'),
+                    'nama_kelompok' => filled($validated['nama_kelompok'] ?? null) ? trim($validated['nama_kelompok']) : null,
+                    'jumlah_anggota' => $validated['jumlah_anggota'] ?? null,
+                    'dosen_pengampu' => filled($validated['dosen_pengampu'] ?? null) ? trim($validated['dosen_pengampu']) : null,
+                    'mata_kuliah' => filled($validated['mata_kuliah'] ?? null) ? trim($validated['mata_kuliah']) : null,
+                    'jenis_peminjaman' => $validated['jenis_peminjaman'],
+                    'tanggal_pinjam' => $validated['tanggal_pinjam'],
+                    'waktu_mulai' => $validated['waktu_mulai'],
+                    'tanggal_rencana_kembali' => $tanggalKembali,
+                    'waktu_rencana_kembali' => $validated['waktu_rencana_kembali'],
+                    'sesi' => $validated['jenis_peminjaman'] === self::JENIS_OPTIONS[0] ? ($validated['sesi'] ?? null) : null,
+                    'tujuan_lokasi' => filled($validated['tujuan_lokasi'] ?? null) ? trim($validated['tujuan_lokasi']) : null,
+                    'penanggung_jawab' => filled($validated['penanggung_jawab'] ?? null) ? trim($validated['penanggung_jawab']) : null,
+                    'laboratorium_peminjam' => filled($validated['laboratorium_peminjam'] ?? null) ? trim($validated['laboratorium_peminjam']) : null,
+                    'info_surat' => filled($validated['info_surat'] ?? null) ? trim($validated['info_surat']) : null,
+                    'jaminan' => filled($validated['jaminan'] ?? null) ? trim($validated['jaminan']) : null,
+                    'catatan' => filled($validated['catatan'] ?? null) ? trim($validated['catatan']) : null,
+                    'status' => 'Diajukan',
                 ]);
 
-                foreach ($paket->komponen as $komp) {
+                foreach ($selectedPakets as $pkgEntry) {
+                    $paket = $pkgEntry['model'];
+                    $qtyPaket = $pkgEntry['jumlah_paket'];
+
+                    $pilihan = PilihanPaket::create([
+                        'peminjaman_id' => $peminjaman->id,
+                        'paket_praktikum_id' => $paket->id,
+                        'jumlah_paket' => $qtyPaket,
+                    ]);
+
+                    foreach ($paket->komponen as $komp) {
+                        RincianPeminjaman::create([
+                            'peminjaman_id' => $peminjaman->id,
+                            'pilihan_paket_id' => $pilihan->id,
+                            'tipe_item' => $komp->tipe_item,
+                            'jenis_alat_id' => $komp->jenis_alat_id,
+                            'bahan_habis_pakai_id' => $komp->bahan_habis_pakai_id,
+                            'jumlah' => $komp->jumlah * $qtyPaket,
+                        ]);
+                    }
+                }
+
+                foreach ($selectedAlats as $alatEntry) {
                     RincianPeminjaman::create([
                         'peminjaman_id' => $peminjaman->id,
-                        'pilihan_paket_id' => $pilihan->id,
-                        'tipe_item' => $komp->tipe_item,
-                        'jenis_alat_id' => $komp->jenis_alat_id,
-                        'bahan_habis_pakai_id' => $komp->bahan_habis_pakai_id,
-                        'jumlah' => $komp->jumlah * $qtyPaket,
+                        'pilihan_paket_id' => null,
+                        'tipe_item' => 'alat',
+                        'jenis_alat_id' => $alatEntry['jenis_alat_id'],
+                        'unit_alat_id' => $alatEntry['unit_alat_id'],
+                        'bahan_habis_pakai_id' => null,
+                        'jumlah' => $alatEntry['jumlah'],
                     ]);
                 }
-            }
 
-            foreach ($selectedAlats as $alatEntry) {
-                RincianPeminjaman::create([
-                    'peminjaman_id' => $peminjaman->id,
-                    'pilihan_paket_id' => null,
-                    'tipe_item' => 'alat',
-                    'jenis_alat_id' => $alatEntry['jenis_alat_id'],
-                    'unit_alat_id' => $alatEntry['unit_alat_id'],
-                    'bahan_habis_pakai_id' => null,
-                    'jumlah' => $alatEntry['jumlah'],
-                ]);
-            }
+                foreach ($selectedBahans as $bahanId => $jumlah) {
+                    RincianPeminjaman::create([
+                        'peminjaman_id' => $peminjaman->id,
+                        'pilihan_paket_id' => null,
+                        'tipe_item' => 'bahan',
+                        'jenis_alat_id' => null,
+                        'bahan_habis_pakai_id' => $bahanId,
+                        'jumlah' => $jumlah,
+                    ]);
+                }
 
-            foreach ($selectedBahans as $bahanId => $jumlah) {
-                RincianPeminjaman::create([
-                    'peminjaman_id' => $peminjaman->id,
-                    'pilihan_paket_id' => null,
-                    'tipe_item' => 'bahan',
-                    'jenis_alat_id' => null,
-                    'bahan_habis_pakai_id' => $bahanId,
-                    'jumlah' => $jumlah,
-                ]);
-            }
+                return $peminjaman;
+            });
+        } catch (Throwable $e) {
+            report($e);
 
-            return $peminjaman;
-        });
+            return back()
+                ->withInput()
+                ->withErrors(['items' => 'Terjadi gangguan saat menyimpan pengajuan. Silakan coba kembali.']);
+        }
 
         return redirect()->route('peminjam.success', $peminjaman)
             ->with('success', "Pengajuan {$peminjaman->kode_peminjaman} berhasil dikirim.");

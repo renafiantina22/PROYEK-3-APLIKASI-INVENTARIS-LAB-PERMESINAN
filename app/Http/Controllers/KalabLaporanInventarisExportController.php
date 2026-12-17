@@ -4,26 +4,44 @@ namespace App\Http\Controllers;
 
 use App\Models\LaporanInventaris;
 use App\Services\LaporanInventarisReportService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class KalabLaporanInventarisExportController extends Controller
 {
     public function __construct(private readonly LaporanInventarisReportService $reportService) {}
 
-    public function pdf(LaporanInventaris $laporanInventaris): Response
+    public function pdf(LaporanInventaris $laporanInventaris): Response|RedirectResponse
     {
-        $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
+        try {
+            $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
 
-        return response($this->buatPdf($laporanInventaris, $dataLaporan), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $this->namaFile($laporanInventaris, 'pdf') . '"',
-        ]);
+            return response($this->buatPdf($laporanInventaris, $dataLaporan), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $this->namaFile($laporanInventaris, 'pdf') . '"',
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->back()
+                ->with('error', 'Gagal membuat dokumen PDF laporan inventaris. Silakan coba kembali.');
+        }
     }
 
-    public function excel(LaporanInventaris $laporanInventaris): StreamedResponse
+    public function excel(LaporanInventaris $laporanInventaris): StreamedResponse|RedirectResponse
     {
-        $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
+        try {
+            $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->back()
+                ->with('error', 'Gagal menyiapkan data Excel laporan inventaris. Silakan coba kembali.');
+        }
 
         $escape = static function (mixed $value): string {
             $value = (string) ($value ?? '-');

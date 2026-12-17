@@ -7,10 +7,12 @@ use App\Models\BahanHabisPakai;
 use App\Models\LemariPenyimpanan;
 use App\Models\RakPenyimpanan;
 use App\Services\LogAktivitasService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class BahanController extends Controller
 {
@@ -85,7 +87,15 @@ class BahanController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
-        $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang');
+        try {
+            $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang');
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors(['gambar' => 'File gambar barang gagal disimpan. Silakan coba unggah ulang.']);
+        }
 
         $bahan = new BahanHabisPakai([
             'kode' => $validated['kode'],
@@ -145,7 +155,15 @@ class BahanController extends Controller
             ! empty($validated['rak_id']) ? (int) $validated['rak_id'] : null
         );
 
-        $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang', $bahan->gambar);
+        try {
+            $gambarPath = BahanHabisPakai::storeUploadedImage($request->file('gambar'), 'barang', $bahan->gambar);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors(['gambar' => 'File gambar barang gagal disimpan. Silakan coba unggah ulang.']);
+        }
 
         $bahan->fill([
             'kode' => $validated['kode'],
@@ -227,8 +245,16 @@ class BahanController extends Controller
     {
         $nama = $bahan->nama;
         $kode = $bahan->kode;
-        BahanHabisPakai::removeStoredFile($bahan->gambar);
-        $bahan->delete();
+        $gambar = $bahan->gambar;
+
+        try {
+            $bahan->delete();
+        } catch (QueryException) {
+            return redirect()->route('bahan.index')
+                ->with('error', 'Barang tidak dapat dihapus karena masih terkait dengan paket praktikum, peminjaman, atau laporan.');
+        }
+
+        BahanHabisPakai::removeStoredFile($gambar);
         $this->logAktivitasService->catat($request->user(), "Menghapus barang {$kode} ({$nama})");
 
         return redirect()->route('bahan.index')

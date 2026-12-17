@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable(['kode', 'nama', 'keterangan'])]
 class AreaPenyimpanan extends Model
@@ -28,19 +29,36 @@ class AreaPenyimpanan extends Model
 
     public static function resolveHierarchy(int $areaId, ?int $lemariId = null, ?int $rakId = null): array
     {
+        self::findOrFail($areaId);
+
+        if ($lemariId !== null) {
+            $lemari = LemariPenyimpanan::findOrFail($lemariId);
+            if ((int) $lemari->area_id !== $areaId) {
+                throw ValidationException::withMessages([
+                    'lemari_id' => 'Lemari yang dipilih tidak berada pada area penyimpanan tersebut.',
+                ]);
+            }
+        }
+
         if ($rakId !== null) {
             $rak = RakPenyimpanan::with('lemari')->findOrFail($rakId);
+            if ((int) $rak->lemari->area_id !== $areaId) {
+                throw ValidationException::withMessages([
+                    'rak_id' => 'Rak yang dipilih tidak berada pada area penyimpanan tersebut.',
+                ]);
+            }
+            if ($lemariId !== null && (int) $rak->lemari_id !== $lemariId) {
+                throw ValidationException::withMessages([
+                    'rak_id' => 'Rak yang dipilih tidak berada pada lemari tersebut.',
+                ]);
+            }
 
             return [$rak->lemari->area_id, $rak->lemari_id, $rak->id];
         }
 
         if ($lemariId !== null) {
-            $lemari = LemariPenyimpanan::findOrFail($lemariId);
-
-            return [$lemari->area_id, $lemari->id, null];
+            return [$areaId, $lemariId, null];
         }
-
-        self::findOrFail($areaId);
 
         return [$areaId, null, null];
     }

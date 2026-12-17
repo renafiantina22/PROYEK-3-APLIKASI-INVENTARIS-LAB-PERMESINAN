@@ -10,9 +10,11 @@ use App\Models\UnitAlat;
 use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class PersetujuanPeminjamanController extends Controller
 {
@@ -179,7 +181,14 @@ class PersetujuanPeminjamanController extends Controller
             'unit_pilihan.*.*' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $gambarSerah = Peminjaman::storeUploadedImage($request->file('gambar_serah'), 'peminjaman');
+        try {
+            $gambarSerah = Peminjaman::storeUploadedImage($request->file('gambar_serah'), 'peminjaman');
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
+                ->with('error', 'Foto penyerahan gagal disimpan. Silakan coba unggah ulang.');
+        }
 
         try {
             $jumlahUnitDiserahkan = $this->peminjamanService->approveAndHandover($peminjaman, $request->user(), [
@@ -195,9 +204,12 @@ class PersetujuanPeminjamanController extends Controller
 
             return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
                 ->with('error', collect($e->errors())->flatten()->first() ?? 'Peminjaman gagal disetujui.');
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Peminjaman::removeStoredFile($gambarSerah);
-            throw $e;
+            report($e);
+
+            return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
+                ->with('error', 'Terjadi gangguan saat menyetujui peminjaman. Silakan coba kembali.');
         }
 
         return redirect()->route('persetujuan.index')
@@ -206,11 +218,6 @@ class PersetujuanPeminjamanController extends Controller
 
     public function reject(Request $request, Peminjaman $peminjaman): RedirectResponse
     {
-        if ($peminjaman->status !== 'Diajukan') {
-            return redirect()->route('persetujuan.index')
-                ->with('error', "Pengajuan {$peminjaman->kode_peminjaman} sudah diproses sebelumnya.");
-        }
-
         $validated = $request->validate([
             'alasan_tolak' => ['required', 'string', 'max:1000'],
         ], [
@@ -219,12 +226,34 @@ class PersetujuanPeminjamanController extends Controller
 
         $plpId = $request->user()->load('plpTeknisi')->plpTeknisi?->id;
 
-        $peminjaman->update([
-            'status' => 'Ditolak',
-            'alasan_tolak' => trim($validated['alasan_tolak']),
-            'diverifikasi_oleh' => $plpId,
-            'diverifikasi_pada' => now(),
-        ]);
+        try {
+            DB::transaction(function () use ($peminjaman, $validated, $plpId): void {
+                $lockedLoan = Peminjaman::whereKey($peminjaman->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedLoan->status !== 'Diajukan') {
+                    throw ValidationException::withMessages([
+                        'status' => "Pengajuan {$lockedLoan->kode_peminjaman} sudah diproses sebelumnya.",
+                    ]);
+                }
+
+                $lockedLoan->update([
+                    'status' => 'Ditolak',
+                    'alasan_tolak' => trim($validated['alasan_tolak']),
+                    'diverifikasi_oleh' => $plpId,
+                    'diverifikasi_pada' => now(),
+                ]);
+            });
+        } catch (ValidationException $e) {
+            return redirect()->route('persetujuan.index')
+                ->with('error', collect($e->errors())->flatten()->first() ?? "Pengajuan {$peminjaman->kode_peminjaman} sudah diproses sebelumnya.");
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('persetujuan.index', ['open' => $peminjaman->id])
+                ->with('error', 'Terjadi gangguan saat menolak pengajuan. Silakan coba kembali.');
+        }
 
         return redirect()->route('persetujuan.index')
             ->with('success', "Pengajuan {$peminjaman->kode_peminjaman} telah ditolak.");

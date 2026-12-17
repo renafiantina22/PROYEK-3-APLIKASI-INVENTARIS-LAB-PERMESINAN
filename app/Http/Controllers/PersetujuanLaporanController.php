@@ -117,10 +117,15 @@ class PersetujuanLaporanController extends Controller
         int $laporanId,
         int $rincianId
     ): RedirectResponse|JsonResponse {
-        $laporan = LaporanInventaris::query()
-            ->where('status_laporan', 'Ditinjau Kalab')
-            ->where('status_kalab', 'Belum Ditinjau')
-            ->findOrFail($laporanId);
+        $laporan = LaporanInventaris::findOrFail($laporanId);
+
+        if ($laporan->status_laporan !== 'Ditinjau Kalab' || $laporan->status_kalab !== 'Belum Ditinjau') {
+            $pesan = "Laporan {$laporan->nomor_dokumen} sudah tidak berada pada antrean tinjauan Kalab.";
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $pesan], 422)
+                : redirect()->route('kalab.persetujuan.show', $laporan->getKey())->with('error', $pesan);
+        }
 
         $rincian = $this->reportService->queryItemTinjauan($laporan)->findOrFail($rincianId);
         $namaItem = $rincian->nama_item_salinan;
@@ -148,10 +153,13 @@ class PersetujuanLaporanController extends Controller
 
     public function approveAllItems(Request $request, int $laporanId): RedirectResponse
     {
-        $laporan = LaporanInventaris::query()
-            ->where('status_laporan', 'Ditinjau Kalab')
-            ->where('status_kalab', 'Belum Ditinjau')
-            ->findOrFail($laporanId);
+        $laporan = LaporanInventaris::findOrFail($laporanId);
+
+        if ($laporan->status_laporan !== 'Ditinjau Kalab' || $laporan->status_kalab !== 'Belum Ditinjau') {
+            return redirect()
+                ->route('kalab.persetujuan.show', $laporan->getKey())
+                ->with('error', "Laporan {$laporan->nomor_dokumen} sudah tidak berada pada antrean tinjauan Kalab.");
+        }
 
         $query = $this->reportService->queryItemTinjauan($laporan);
         $variant = $this->reportService->deteksiVarian((string) $laporan->isi_laporan);

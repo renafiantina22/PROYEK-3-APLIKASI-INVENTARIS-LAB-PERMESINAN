@@ -8,7 +8,9 @@ use App\Services\PeminjamanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class PengembalianController extends Controller
 {
@@ -121,14 +123,28 @@ class PengembalianController extends Controller
             'bahan.*.catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $gambarPath = Pengembalian::storeUploadedImage($request->file('gambar'), 'pengembalian');
+        try {
+            $gambarPath = Pengembalian::storeUploadedImage($request->file('gambar'), 'pengembalian');
+        } catch (Throwable $e) {
+            report($e);
+
+            return redirect()->route('pengembalian.index', ['open' => $peminjaman->id])
+                ->with('error', 'Foto bukti pengembalian gagal disimpan. Silakan coba unggah ulang.');
+        }
+
         $validated['gambar'] = $gambarPath;
 
         try {
             [$hasil, $damageReportsCreated] = $this->peminjamanService->completeReturn($peminjaman, $request->user(), $validated);
-        } catch (\Throwable $e) {
+        } catch (ValidationException $e) {
             Pengembalian::removeStoredFile($gambarPath);
             throw $e;
+        } catch (Throwable $e) {
+            Pengembalian::removeStoredFile($gambarPath);
+            report($e);
+
+            return redirect()->route('pengembalian.index', ['open' => $peminjaman->id])
+                ->with('error', 'Terjadi gangguan saat memproses pengembalian. Silakan coba kembali.');
         }
 
         $pesan = "Pengembalian {$peminjaman->kode_peminjaman} selesai ({$hasil}).";
