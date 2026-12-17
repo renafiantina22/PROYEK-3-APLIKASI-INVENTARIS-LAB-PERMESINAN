@@ -158,8 +158,6 @@
           nama_peminjam: OLD_INPUT.nama_peminjam || '',
           nim_nip: OLD_INPUT.nim_nip || '',
           kelas_prodi: String(OLD_INPUT.kelas_prodi || '').toUpperCase(),
-          nama_kelompok: OLD_INPUT.nama_kelompok || '',
-          jumlah_anggota: OLD_INPUT.jumlah_anggota || '',
           dosen_pengampu: OLD_INPUT.dosen_pengampu || '',
           mata_kuliah: OLD_INPUT.mata_kuliah || '',
           jenis_peminjaman: OLD_INPUT.jenis_peminjaman || '',
@@ -326,15 +324,19 @@
         }
       };
 
-      const openModal = (title, bodyHtml, footerHtml) => {
+      const modalBox = modalOverlay.querySelector('.modal-box');
+
+      const openModal = (title, bodyHtml, footerHtml, isWide = false) => {
         modalTitle.textContent = title;
         modalBody.innerHTML = bodyHtml;
         modalFooter.innerHTML = footerHtml;
+        modalBox?.classList.toggle('modal-lg', Boolean(isWide));
         modalOverlay.classList.remove('hidden');
       };
 
       const closeModal = () => {
         modalOverlay.classList.add('hidden');
+        modalBox?.classList.remove('modal-lg');
       };
 
       modalClose.addEventListener('click', closeModal);
@@ -377,8 +379,6 @@
               fieldHtml('nim_nip', 'NIM / NIP / identitas lain', 'Ketik NIM / NIP', 'text', true, '', '', '<span id="pm-nim-notice" class="' + nimHintClass + '">' + esc(nimHintText) + '</span>') +
               fieldHtml('nama_peminjam', 'Nama peminjam', 'Nama lengkap', 'text', true) +
               fieldHtml('kelas_prodi', 'Kelas / Program Studi / unit kerja', 'MIS. 2A - D3 TEKNIK MESIN', 'text', true, '', 'pm-uppercase') +
-              fieldHtml('nama_kelompok', 'Nama kelompok (jika ada)', 'mis. Kelompok A', 'text', false) +
-              fieldHtml('jumlah_anggota', 'Jumlah anggota (jika ada)', 'mis. 4', 'number', false) +
               fieldHtml('dosen_pengampu', 'Dosen pengampu (jika relevan)', 'Pilih atau ketik nama dosen', 'text', false, 'pm-dosen-list') +
               fieldHtml('mata_kuliah', 'Mata kuliah / kegiatan', 'Pilih atau ketik kegiatan', 'text', false, 'pm-mk-list') +
             '</div>' +
@@ -711,7 +711,6 @@
           ['Nama peminjam', F.nama_peminjam],
           ['NIM / NIP', F.nim_nip],
           ['Kelas / Prodi', F.kelas_prodi],
-          ['Kelompok', (F.nama_kelompok || '-') + (Number(F.jumlah_anggota) > 0 ? ' (' + F.jumlah_anggota + ' orang)' : '')],
           ['Dosen pengampu', F.dosen_pengampu || '-'],
           ['Mata kuliah / kegiatan', F.mata_kuliah || '-'],
           ['Jenis peminjaman', F.jenis_peminjaman],
@@ -740,9 +739,13 @@
             const u = findUnit(a, uid);
             const imgUrl = u?.gambar_url || a.gambar_url;
             const img = imgUrl ? '<img src="' + esc(imgUrl) + '" alt="' + esc(a.nama) + '" class="item-thumb-sm" />' : '';
+            const specText = a.spesifikasi && a.spesifikasi !== '-' ? a.spesifikasi : '';
+            const merekText = u && u.merek && u.merek !== '-' && !specText.toLowerCase().includes(u.merek.toLowerCase())
+              ? u.merek
+              : '';
             const unitMeta = u
-              ? 'Unit ' + u.kode_inventaris + (u.merek && u.merek !== '-' ? ' · ' + u.merek : '') + ' · ' + a.spesifikasi
-              : 'Alat · ' + a.spesifikasi;
+              ? ['Unit ' + u.kode_inventaris, merekText, specText].filter(Boolean).join(' · ')
+              : 'Alat' + (specText ? ' · ' + specText : '');
             itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(a.nama) + '</strong><div class="pm-note">' + esc(unitMeta) + '</div></div></div></td><td class="r">1 unit</td><td>' + badge(demandAlat(a.id) <= a.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
           });
         });
@@ -966,9 +969,6 @@
             if (!pm.F.nama_peminjam.trim()) errs.nama_peminjam = 'Wajib diisi';
             if (!pm.F.nim_nip.trim()) errs.nim_nip = 'Wajib diisi';
             if (!pm.F.kelas_prodi.trim()) errs.kelas_prodi = 'Wajib diisi';
-            if (pm.F.jumlah_anggota && (!Number.isInteger(Number(pm.F.jumlah_anggota)) || Number(pm.F.jumlah_anggota) < 1)) {
-              errs.jumlah_anggota = 'Minimal 1 orang';
-            }
             pm.errs = errs;
             if (Object.keys(errs).length) {
               render();
@@ -1114,12 +1114,13 @@
                 const disabled = !u.tersedia;
                 const statusBadge = disabled
                   ? '<span class="pm-badge pm-b-bad">' + esc(u.kondisi === 'Rusak' ? 'Rusak' : u.status) + '</span>'
-                  : (isSel ? '<span class="pm-badge pm-b-ok">Dipilih</span>' : '<span class="pm-badge pm-b-blue">Tersedia</span>');
+                  : (isSel ? '<span class="pm-badge pm-b-selected">&#10003; Dipilih</span>' : '<span class="pm-badge pm-b-avail">Tersedia</span>');
                 return '<button type="button" class="pm-unit-card' + (isSel ? ' selected' : '') + (disabled ? ' is-disabled' : '') + '" data-toggle-unit-card="' + esc(uid) + '" ' + (disabled ? 'disabled' : '') + '>' +
                   '<img src="' + esc(u.gambar_url) + '" alt="' + esc(u.kode_inventaris) + '" class="pm-unit-thumb" />' +
                   '<div class="pm-unit-meta">' +
                     '<div class="pm-unit-head"><strong>' + esc(u.kode_inventaris) + '</strong>' + statusBadge + '</div>' +
                     '<div class="pm-unit-brand">Merek: ' + esc(u.merek) + '</div>' +
+                    '<div class="pm-note">Spesifikasi: ' + esc(a.spesifikasi || '-') + '</div>' +
                     '<div class="pm-note">Lokasi: ' + esc(u.lokasi) + '</div>' +
                     (u.catatan ? '<div class="pm-note">' + esc(u.catatan) + '</div>' : '') +
                   '</div>' +
@@ -1138,7 +1139,8 @@
                 '<div class="pm-unit-grid">' + (unitCards || '<p class="pm-empty">Belum ada unit terdaftar untuk alat ini.</p>') + '</div>',
                 '<button type="button" class="pm-btn out sm" id="pm-unit-reset">Reset</button>' +
                 '<button type="button" class="pm-btn out sm" id="pm-unit-cancel">Batal</button>' +
-                '<button type="button" class="pm-btn sm" id="pm-unit-save">Simpan Pilihan (' + draft.size + ')</button>'
+                '<button type="button" class="pm-btn sm" id="pm-unit-save">Simpan Pilihan (' + draft.size + ')</button>',
+                true
               );
 
               const nextGrid = modalBody.querySelector('.pm-unit-grid');
