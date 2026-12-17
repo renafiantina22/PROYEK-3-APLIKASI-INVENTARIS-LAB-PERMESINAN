@@ -63,6 +63,20 @@
     setMobileDrawer(!isOpen);
   });
   $('#sidebar-close-mobile')?.addEventListener('click', () => setMobileDrawer(false));
+
+  $('#shell-back-btn')?.addEventListener('click', () => {
+    const fallbackUrl = $('#shell-back-btn')?.dataset.fallbackUrl || '/';
+    try {
+      if (window.history.length > 1 && document.referrer) {
+        const ref = new URL(document.referrer);
+        if (ref.origin === window.location.origin && ref.href !== window.location.href) {
+          window.history.back();
+          return;
+        }
+      }
+    } catch (_) {}
+    window.location.href = fallbackUrl;
+  });
   $('#sidebar-backdrop')?.addEventListener('click', () => setMobileDrawer(false));
 
   function closeAccountMenu() {

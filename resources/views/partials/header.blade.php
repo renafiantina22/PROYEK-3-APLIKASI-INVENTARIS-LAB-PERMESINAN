@@ -112,6 +112,12 @@
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
   </button>
 
+  @if (!request()->routeIs('dashboard'))
+    <button type="button" id="shell-back-btn" class="shell-back-btn" data-fallback-url="{{ route('dashboard') }}" aria-label="Kembali" title="Kembali">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  @endif
+
   <div class="shell-title-slot">
     <h1 id="page-title" class="page-title">@yield('page_title', 'Dashboard')</h1>
   </div>

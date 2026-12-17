@@ -52,7 +52,7 @@
                   : $laporan->status;
             @endphp
             <tr>
-              <td style="white-space:nowrap;"><strong>{{ $laporan->nama_alat_unit }}</strong></td>
+              <td><strong>{{ $laporan->nama_alat_unit }}</strong></td>
               <td>{{ $laporan->bagian_rusak ?: '—' }}</td>
               <td>{{ $laporan->tindak_lanjut ?: '—' }}</td>
               <td><span class="badge {{ $statusClass }}">{{ $statusLabel }}</span></td>

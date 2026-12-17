@@ -4,22 +4,11 @@
 @section('page_title', 'Buat Laporan Inventaris')
 
 @section('header_actions')
-  <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-outline">Kembali ke daftar</a>
+  <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-back btn-sm">← Kembali ke daftar</a>
 @endsection
 
 @section('content')
   <div class="stack-16">
-    <section class="card">
-      <h2 class="card-title">Ringkasan inventaris yang akan disalin</h2>
-      <p class="meta-note">Laporan akan menyimpan snapshot data terkini. Perubahan data inventaris setelah laporan dibuat tidak mengubah snapshot ini.</p>
-      <div class="grid-4" style="margin-top:16px;">
-        <div class="stat-card"><span class="meta-note">Unit alat</span><strong>{{ number_format($jumlahUnitAlat, 0, ',', '.') }}</strong></div>
-        <div class="stat-card"><span class="meta-note">Katalog alat</span><strong>{{ number_format($jumlahJenisAlat, 0, ',', '.') }}</strong></div>
-        <div class="stat-card"><span class="meta-note">Jenis bahan</span><strong>{{ number_format($jumlahJenisBahan, 0, ',', '.') }}</strong></div>
-        <div class="stat-card"><span class="meta-note">Jumlah stok bahan</span><strong>{{ number_format($jumlahStokBahan, 0, ',', '.') }}</strong></div>
-      </div>
-    </section>
-
     <form method="POST" action="{{ route('laporan-inventaris.store') }}" class="stack-16">
       @csrf
       <section class="card">
@@ -74,7 +63,7 @@
       </section>
 
       <div class="table-actions">
-        <button type="submit" class="btn btn-primary">Simpan dan buat snapshot</button>
+        <button type="submit" class="btn btn-primary">Simpan &amp; Ajukan Laporan</button>
         <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-outline">Batal</a>
       </div>
     </form>

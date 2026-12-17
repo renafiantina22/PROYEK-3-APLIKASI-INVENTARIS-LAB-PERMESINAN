@@ -95,7 +95,7 @@ class PengembalianController extends Controller
         return view('pengembalian.index', [
             'loans' => $loans,
             'query' => $query,
-            'openId' => $openId ?? $loans->first()?->id,
+            'openId' => $openId,
         ]);
     }
 

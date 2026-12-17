@@ -23,7 +23,7 @@
     <button type="button" id="btn-open-new-jenis" class="explorer-crumb" style="font-size:12px; background:none; border:0; padding:0; cursor:pointer;">+ Katalog Baru</button>
   </div>
   <input type="hidden" id="alat-jenis-id" name="jenis_alat_id" value="{{ $currentJenisId }}" />
-  <div style="display:flex; gap:6px; align-items:center;">
+  <div style="display:flex; gap:6px; align-items:center; min-width:0;">
     <input
       id="alat-jenis-display"
       type="text"
@@ -31,9 +31,9 @@
       value="{{ $selectedJenis?->nama ?? '' }}"
       placeholder="Pilih / cari katalog alat..."
       readonly
-      style="cursor:pointer;"
+      style="cursor:pointer; flex:1; min-width:0;"
       title="{{ $selectedJenis?->nama ?? '' }}"
     />
-    <button type="button" id="btn-open-jenis-picker" class="btn btn-outline btn-sm" style="white-space:nowrap;">Cari</button>
+    <button type="button" id="btn-open-jenis-picker" class="btn btn-outline btn-sm" style="white-space:nowrap; flex-shrink:0;">Cari</button>
   </div>
 </div>

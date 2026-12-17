@@ -238,7 +238,6 @@
       <section class="card card-flush">
         <div class="card-header-bar">
           <h2 class="card-title">Unit Alat Rusak / Tidak Tersedia</h2>
-          <a href="{{ route('alat.index') }}" class="btn btn-outline btn-sm">Daftar Alat</a>
         </div>
         <div class="dash-table-scroll">
           <table>
