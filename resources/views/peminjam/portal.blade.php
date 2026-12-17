@@ -342,7 +342,8 @@
       };
 
       const syncStepPills = () => {
-        const curIdx = STEP_ORDER.indexOf(pm.step);
+        const curStep = pm.step === 'keranjang' ? 'katalog' : pm.step;
+        const curIdx = STEP_ORDER.indexOf(curStep);
         document.querySelectorAll('[data-step-pill]').forEach((el) => {
           const key = el.getAttribute('data-step-pill');
           const idx = STEP_ORDER.indexOf(key);
@@ -690,6 +691,27 @@
             '<button type="button" id="pm-edit-identity" class="pm-btn out sm">Ubah Data Peminjam</button>' +
           '</div>' +
           '<div class="pm-layout">' + leftHtml + renderCart(t) + '</div>' +
+        '</main>' +
+        '<div id="pm-mobile-bar" class="pm-mobile-bar" role="region" aria-label="Ringkasan keranjang peminjaman">' +
+          '<button type="button" id="pm-mobile-cart-jump" class="pm-mobile-bar-info">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
+            '<span class="pm-mobile-bar-text">' +
+              '<strong>' + (t.u ? (t.k + ' jenis · ' + t.u + ' unit') : 'Belum ada item') + '</strong>' +
+              '<span>' + (t.u ? 'Buka ringkasan &rarr;' : 'Pilih dari katalog') + '</span>' +
+            '</span>' +
+          '</button>' +
+          '<button type="button" id="pm-mobile-next" class="pm-btn pm-mobile-bar-cta"' + (t.u ? '' : ' disabled') + '>Lanjut &rarr;</button>' +
+        '</div>';
+      };
+
+      const renderKeranjang = () => {
+        const t = totals();
+        return '<main class="pm-wrap compact">' +
+          '<div class="pm-catalog-heading">' +
+            '<h1>Ringkasan Peminjaman</h1>' +
+            '<button type="button" id="pm-cart-back-katalog" class="pm-btn out sm">&larr; Kembali ke Katalog</button>' +
+          '</div>' +
+          renderCart(t) +
         '</main>';
       };
 
@@ -701,10 +723,15 @@
           dyn = '<h3>Detail Peminjaman: ' + esc(j) + '</h3><div class="pm-f2">' +
             fieldHtml('tanggal_pinjam', 'Tanggal penggunaan', '', 'date', true) +
             '<div class="pm-fld' + (sesiErr ? ' err' : '') + '">' +
-              '<label for="pm_f_sesi">Sesi *</label>' +
-              '<select id="pm_f_sesi" data-pm-field="sesi"><option value="">Pilih sesi</option>' +
-                SESI_OPTIONS.map((s) => '<option value="' + esc(s) + '" ' + (pm.F.sesi === s ? 'selected' : '') + '>' + esc(s) + '</option>').join('') +
-              '</select>' +
+              '<span class="pm-fld-label">Sesi *</span>' +
+              '<div class="pm-sesi-radios" role="radiogroup" aria-label="Sesi">' +
+                SESI_OPTIONS.map((s) =>
+                  '<label class="pm-rcard pm-rcard-sm' + (pm.F.sesi === s ? ' sel' : '') + '">' +
+                    '<input type="radio" name="pm_sesi_radio" value="' + esc(s) + '" ' + (pm.F.sesi === s ? 'checked' : '') + ' />' +
+                    '<span>' + esc(s) + '</span>' +
+                  '</label>'
+                ).join('') +
+              '</div>' +
               (sesiErr ? '<span class="pm-err-msg">' + esc(sesiErr) + '</span>' : '') +
             '</div>' +
             fieldHtml('waktu_mulai', 'Waktu peminjaman', '', 'time', true) +
@@ -1013,6 +1040,7 @@
         syncStepPills();
         if (pm.step === 'identitas') appEl.innerHTML = renderIdentitas();
         else if (pm.step === 'katalog') appEl.innerHTML = renderKatalog();
+        else if (pm.step === 'keranjang') appEl.innerHTML = renderKeranjang();
         else if (pm.step === 'form') appEl.innerHTML = renderFormJadwal();
         else appEl.innerHTML = renderKonfirmasi();
 
@@ -1071,7 +1099,7 @@
           });
         }
 
-        if (pm.step === 'katalog') {
+        if (pm.step === 'katalog' || pm.step === 'keranjang') {
           const searchEl = document.getElementById('pm-search-input');
           if (searchEl) {
             searchEl.addEventListener('input', (e) => {
@@ -1361,16 +1389,33 @@
             });
           });
 
-          document.getElementById('pm-cart-submit')?.addEventListener('click', () => {
+          const proceedToSchedule = () => {
             if (!totals().u) return;
             const problem = stockProblem();
             if (problem) {
               pm.alert = problem;
+              if (pm.step === 'katalog' && window.matchMedia('(max-width: 767px)').matches) {
+                pm.step = 'keranjang';
+              }
               render();
+              document.getElementById('pm-cart')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               return;
             }
             pm.alert = '';
             pm.step = 'form';
+            render();
+            window.scrollTo(0, 0);
+          };
+
+          document.getElementById('pm-cart-submit')?.addEventListener('click', proceedToSchedule);
+          document.getElementById('pm-mobile-next')?.addEventListener('click', proceedToSchedule);
+          document.getElementById('pm-mobile-cart-jump')?.addEventListener('click', () => {
+            pm.step = 'keranjang';
+            render();
+            window.scrollTo(0, 0);
+          });
+          document.getElementById('pm-cart-back-katalog')?.addEventListener('click', () => {
+            pm.step = 'katalog';
             render();
             window.scrollTo(0, 0);
           });
@@ -1387,6 +1432,19 @@
               pm.F.jenis_peminjaman = radio.value;
               delete pm.errs.jenis_peminjaman;
               render();
+            });
+          });
+
+          appEl.querySelectorAll('input[name="pm_sesi_radio"]').forEach((radio) => {
+            radio.addEventListener('change', () => {
+              pm.F.sesi = radio.value;
+              delete pm.errs.sesi;
+              const fld = radio.closest('.pm-fld');
+              fld?.classList.remove('err');
+              fld?.querySelector('.pm-err-msg')?.remove();
+              appEl.querySelectorAll('input[name="pm_sesi_radio"]').forEach((r) => {
+                r.closest('.pm-rcard')?.classList.toggle('sel', r.checked);
+              });
             });
           });
 
@@ -1453,7 +1511,21 @@
       };
 
       cartShortcut?.addEventListener('click', () => {
+        if (window.matchMedia('(max-width: 767px)').matches) {
+          pm.step = 'keranjang';
+          render();
+          window.scrollTo(0, 0);
+          return;
+        }
         document.getElementById('pm-cart')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      const mobileMq = window.matchMedia('(max-width: 767px)');
+      mobileMq.addEventListener?.('change', (e) => {
+        if (!e.matches && pm.step === 'keranjang') {
+          pm.step = 'katalog';
+          render();
+        }
       });
 
       render();
