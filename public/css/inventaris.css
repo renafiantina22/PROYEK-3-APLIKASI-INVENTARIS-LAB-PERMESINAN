@@ -3382,7 +3382,7 @@ header.pm-top {
 
 .pm-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 21rem;
+  grid-template-columns: minmax(0, 1fr) 24.25rem;
   gap: 1.25rem;
   align-items: start;
 }
@@ -3861,8 +3861,6 @@ header.pm-top {
 }
 
 .pm-cart-line.is-fresh {
-  border-color: var(--color-primary);
-  border-left: 3.5px solid var(--color-primary);
   animation: pmCartFlash 0.9s ease;
 }
 
@@ -4399,6 +4397,12 @@ header.pm-top {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+@media (max-width: 1279px) {
+  .pm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1120px) {

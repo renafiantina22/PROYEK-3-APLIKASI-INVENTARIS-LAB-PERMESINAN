@@ -408,7 +408,7 @@
               : '';
             lines += '<div class="pm-cart-line' + (isOpen ? ' open' : '') + (isFresh ? ' is-fresh' : '') + '">' +
               '<div class="pm-cart-line-top">' +
-                '<div class="pm-cart-tags"><span class="pm-badge pm-b-ok">Paket</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
+                '<div class="pm-cart-tags"><span class="pm-badge pm-b-ok">Paket</span></div>' +
                 badge(paketStatus(p)) +
               '</div>' +
               '<div class="item-media-row" style="margin-top:6px;">' +
@@ -446,7 +446,7 @@
             }).join('');
             lines += '<div class="pm-cart-line' + (isFresh ? ' is-fresh' : '') + '">' +
               '<div class="pm-cart-line-top">' +
-                '<div class="pm-cart-tags"><span class="pm-badge pm-b-blue">Alat · ' + qty + ' unit</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
+                '<div class="pm-cart-tags"><span class="pm-badge pm-b-blue">Alat · ' + qty + ' unit</span></div>' +
                 badge(d <= a.stok ? 'Tersedia' : 'Stok Kurang') +
               '</div>' +
               '<div class="item-media-row" style="margin-top:6px;">' +
@@ -472,7 +472,7 @@
             const img = b.gambar_url ? '<img src="' + esc(b.gambar_url) + '" alt="' + esc(b.nama) + '" class="item-thumb-sm" />' : '';
             lines += '<div class="pm-cart-line' + (isFresh ? ' is-fresh' : '') + '">' +
               '<div class="pm-cart-line-top">' +
-                '<div class="pm-cart-tags"><span class="pm-badge ' + (b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') + '">Bahan</span>' + (isFresh ? '<span class="pm-badge pm-b-fresh">Baru</span>' : '') + '</div>' +
+                '<div class="pm-cart-tags"><span class="pm-badge ' + (b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') + '">Bahan</span></div>' +
                 badge(d <= b.stok ? 'Tersedia' : 'Stok Kurang') +
               '</div>' +
               '<div class="item-media-row" style="margin-top:6px;">' +
@@ -490,19 +490,13 @@
           });
         }
 
-        const freshBanner = t.u && pm.lastAddedLabel
-          ? '<div class="pm-cart-fresh-banner">Baru ditambahkan: <strong>' + esc(pm.lastAddedLabel) + '</strong></div>'
-          : '';
-
         return '<aside id="pm-cart" class="pm-cart pm-card' + (t.u ? ' has-items' : '') + '" aria-label="Ringkasan Peminjaman">' +
           '<div class="pm-cart-head">' +
             '<div class="pm-cart-title-wrap">' +
               '<svg class="pm-cart-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
               '<h2>Ringkasan Peminjaman</h2>' +
             '</div>' +
-            '<span class="pm-cart-count' + (t.u ? ' active' : '') + '">' + t.u + ' unit</span>' +
           '</div>' +
-          freshBanner +
           (pm.alert ? '<div class="pm-alert" role="alert">' + esc(pm.alert) + '</div>' : '') +
           '<div class="pm-cart-items">' + lines + '</div>' +
           '<div class="pm-cart-foot">' +
