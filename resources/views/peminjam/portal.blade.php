@@ -33,7 +33,10 @@
       <button type="button" class="pm-btn out sm pm-cart-shortcut hidden" id="pm-cart-shortcut">Pilihan (0)</button>
       <form method="POST" action="{{ route('logout') }}">
         @csrf
-        <button type="submit" class="pm-btn out sm">Keluar</button>
+        <button type="submit" class="pm-btn sm pm-btn-logout">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Keluar</span>
+        </button>
       </form>
     </div>
   </header>
@@ -551,7 +554,7 @@
           '</div>';
 
         if (ps.length) {
-          leftHtml += '<h2 style="margin-top:0;">Paket Praktikum</h2><div class="pm-grid">' +
+          leftHtml += '<section class="pm-catalog-section"><h2 class="pm-catalog-section-title">Paket Praktikum</h2><div class="pm-grid">' +
             ps.map((p) => {
               const qty = pm.pk[String(p.id)] || 0;
               return '<div class="pm-item">' +
@@ -565,11 +568,11 @@
                 '</div>' +
               '</div>';
             }).join('') +
-          '</div>';
+          '</div></section>';
         }
 
         if (as.length) {
-          leftHtml += '<h2 style="margin-top:18px;">Alat Individual</h2><div class="pm-grid">' +
+          leftHtml += '<section class="pm-catalog-section"><h2 class="pm-catalog-section-title">Alat Individual</h2><div class="pm-grid">' +
             as.map((a) => {
               const unitIds = selectedUnitIds(a.id);
               const qty = unitIds.length;
@@ -605,11 +608,11 @@
                 '</div>' +
               '</div>';
             }).join('') +
-          '</div>';
+          '</div></section>';
         }
 
         if (bs.length) {
-          leftHtml += '<h2 style="margin-top:18px;">Bahan / Barang</h2><div class="pm-grid">' +
+          leftHtml += '<section class="pm-catalog-section"><h2 class="pm-catalog-section-title">Bahan / Barang</h2><div class="pm-grid">' +
             bs.map((b) => {
               const qty = pm.bahan[String(b.id)] || 0;
               return '<div class="pm-item">' +
@@ -620,7 +623,7 @@
                 '<div class="pm-row pm-push">' + qtyHtml(qty, 'bahan', b.id, demandBahan(b.id) < b.stok) + '</div>' +
               '</div>';
             }).join('') +
-          '</div>';
+          '</div></section>';
         }
 
         if (!ps.length && !as.length && !bs.length) {
@@ -756,24 +759,36 @@
           itemRows.push('<tr><td><div class="item-media-row">' + img + '<div><strong>' + esc(b.nama) + '</strong><div class="pm-note">Bahan (' + esc(b.sifat) + ') · ' + esc(b.spesifikasi) + '</div></div></div></td><td class="r">' + qty + ' ' + esc(b.satuan) + '</td><td>' + badge(demandBahan(b.id) <= b.stok ? 'Tersedia' : 'Stok Kurang') + '</td></tr>');
         });
 
-        return '<main class="pm-wrap narrow">' +
+        return '<main class="pm-wrap pm-wrap-confirm">' +
           '<div class="pm-card">' +
-            '<h1>Periksa Pengajuan</h1>' +
-            '<p class="pm-muted" style="margin:0;">Pastikan semua data sudah benar sebelum mengirim ke petugas laboratorium.</p>' +
+            '<div class="pm-confirm-header">' +
+              '<h1>Periksa Pengajuan</h1>' +
+              '<p class="pm-muted" style="margin:0;">Pastikan semua data sudah benar sebelum mengirim ke petugas laboratorium.</p>' +
+            '</div>' +
             '<div class="pm-confirm-grid">' +
-              '<div class="pm-scroll"><table class="pm-tbl"><thead><tr><th colspan="2">Data pengajuan</th></tr></thead><tbody>' +
-                infoRows.map((r) => '<tr><th scope="row" style="width:40%;">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>').join('') +
-              '</tbody></table></div>' +
-              '<div>' +
-                '<div class="pm-scroll"><table class="pm-tbl"><caption>Ringkasan Item Peminjaman</caption><thead><tr><th>Paket / Alat / Bahan</th><th class="r">Jml</th><th>Status</th></tr></thead><tbody>' +
+              '<section class="pm-confirm-panel pm-confirm-panel-data" aria-labelledby="pm-confirm-data-title">' +
+                '<div class="pm-confirm-panel-head"><h2 id="pm-confirm-data-title">Data Pengajuan</h2></div>' +
+                '<div class="pm-scroll"><table class="pm-tbl pm-confirm-info-tbl"><tbody>' +
+                  infoRows.map((r) => '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>').join('') +
+                '</tbody></table></div>' +
+              '</section>' +
+              '<section class="pm-confirm-panel pm-confirm-panel-summary" aria-labelledby="pm-confirm-summary-title">' +
+                '<div class="pm-confirm-panel-head"><h2 id="pm-confirm-summary-title">Ringkasan Item Peminjaman</h2></div>' +
+                '<div class="pm-scroll"><table class="pm-tbl pm-confirm-items-tbl"><thead><tr><th>Paket / Alat / Bahan</th><th class="r">Jml</th><th>Status</th></tr></thead><tbody>' +
                   itemRows.join('') +
                 '</tbody></table></div>' +
-                '<div class="pm-total"><span>Total alat</span><span>' + t.alatK + ' jenis (' + t.alatU + ' unit)</span></div>' +
-                '<div class="pm-total"><span>Total bahan</span><span>' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</span></div>' +
-                '<div class="pm-total"><span>Total keseluruhan</span><span>' + t.k + ' jenis (' + t.u + ' unit)</span></div>' +
-              '</div>' +
+                '<div class="pm-confirm-totals">' +
+                  '<div class="pm-confirm-subtotals">' +
+                    '<div class="pm-total"><span>Total alat</span><span>' + t.alatK + ' jenis (' + t.alatU + ' unit)</span></div>' +
+                    '<div class="pm-total"><span>Total bahan</span><span>' + t.bahanK + ' jenis (' + t.bahanU + ' unit)</span></div>' +
+                  '</div>' +
+                  '<div class="pm-confirm-grand">' +
+                    '<div class="pm-total pm-total-grand"><span>Total keseluruhan</span><span>' + t.k + ' jenis (' + t.u + ' unit)</span></div>' +
+                  '</div>' +
+                '</div>' +
+              '</section>' +
             '</div>' +
-            '<div class="pm-row" style="margin-top:16px;">' +
+            '<div class="pm-confirm-actions">' +
               '<button type="button" class="pm-btn out" id="pm-edit-form">Ubah Pengajuan</button>' +
               '<button type="button" class="pm-btn" id="pm-confirm-submit">Konfirmasi &amp; Kirim Pengajuan</button>' +
             '</div>' +
