@@ -107,7 +107,16 @@
       <section class="card">
         <div class="inventory-card-head">
           <div><p class="meta-note">ID DMG-{{ str_pad((string) $laporan->getKey(), 2, '0', STR_PAD_LEFT) }}</p><h2 class="card-title">{{ $laporan->nama_alat_unit }}</h2></div>
-          <span class="badge {{ $menunggu ? 'badge-warn' : ($status === 'Disetujui Kalab' ? 'badge-info' : 'badge-danger') }}">{{ $status }}</span>
+          @php
+            $damageBadgeClass = match ($status) {
+                'Ditinjau Kalab', 'Diperiksa' => 'badge-warn',
+                'Disetujui Kalab' => 'badge-info',
+                'Diperbaiki', 'Selesai' => 'badge-ok',
+                'Dihapuskan' => 'badge-solid',
+                default => 'badge-danger',
+            };
+          @endphp
+          <span class="badge {{ $damageBadgeClass }}">{{ $status }}</span>
         </div>
         <dl class="approval-meta-grid damage-detail-grid">
           <div><dt>Bagian rusak</dt><dd>{{ $laporan->bagian_rusak }}</dd></div>
@@ -117,9 +126,62 @@
           <div><dt>Penyebab</dt><dd>{{ $laporan->penyebab ?: '—' }}</dd></div>
           <div class="damage-detail-wide"><dt>Deskripsi kerusakan</dt><dd>{{ $laporan->deskripsi_kerusakan }}</dd></div>
           @if ($laporan->catatan_pemeriksaan)<div class="damage-detail-wide"><dt>Catatan pemeriksaan Admin</dt><dd>{{ $laporan->catatan_pemeriksaan }}</dd></div>@endif
+          @if ($laporan->waktu_selesai)<div><dt>Waktu selesai</dt><dd>{{ $laporan->waktu_selesai->format('d/m/Y H:i') }}</dd></div>@endif
+          @if ($laporan->catatan_penyelesaian)<div class="damage-detail-wide"><dt>Catatan penyelesaian Admin</dt><dd>{{ $laporan->catatan_penyelesaian }}</dd></div>@endif
           @if ($laporan->rincianPengembalian?->pengembalian?->peminjaman)<div><dt>Peminjaman sumber</dt><dd>{{ $laporan->rincianPengembalian->pengembalian->peminjaman->kode_peminjaman }}</dd></div>@endif
         </dl>
-        @if ($laporan->foto_kerusakan)<div class="field-group" style="margin-top:14px;"><label>Foto kerusakan</label><img src="{{ asset($laporan->foto_kerusakan) }}" alt="Foto {{ $laporan->nama_alat_unit }}" class="item-thumb-preview" /></div>@endif
+
+        @php
+          $fotoPengembalian = $laporan->rincianPengembalian?->pengembalian?->gambar;
+        @endphp
+        <div class="damage-photo-section">
+          <h3 class="damage-photo-section-title">Lampiran Foto Kondisi Alat</h3>
+          <div class="damage-photo-grid">
+            <div class="damage-photo-card">
+              <span class="damage-photo-label">Foto kerusakan (PLP/Teknisi)</span>
+              @if ($laporan->foto_kerusakan)
+                <a class="damage-photo-link" href="{{ asset($laporan->foto_kerusakan) }}" target="_blank" rel="noopener">
+                  <img src="{{ asset($laporan->foto_kerusakan) }}" alt="Foto kerusakan {{ $laporan->nama_alat_unit }}" class="damage-detail-photo" />
+                </a>
+                <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+              @else
+                <div class="damage-photo-empty">Belum ada foto kerusakan dari PLP/Teknisi.</div>
+              @endif
+            </div>
+
+            <div class="damage-photo-card">
+              <span class="damage-photo-label">Foto pemeriksaan / tindak lanjut (Admin)</span>
+              @if ($laporan->foto_tindak_lanjut)
+                <a class="damage-photo-link" href="{{ asset($laporan->foto_tindak_lanjut) }}" target="_blank" rel="noopener">
+                  <img src="{{ asset($laporan->foto_tindak_lanjut) }}" alt="Foto pemeriksaan Admin {{ $laporan->nama_alat_unit }}" class="damage-detail-photo" />
+                </a>
+                <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+              @else
+                <div class="damage-photo-empty">Belum ada foto pemeriksaan dari Admin.</div>
+              @endif
+            </div>
+
+            @if ($fotoPengembalian)
+              <div class="damage-photo-card">
+                <span class="damage-photo-label">Foto bukti pengembalian</span>
+                <a class="damage-photo-link" href="{{ asset($fotoPengembalian) }}" target="_blank" rel="noopener">
+                  <img src="{{ asset($fotoPengembalian) }}" alt="Foto pengembalian {{ $laporan->nama_alat_unit }}" class="damage-detail-photo" />
+                </a>
+                <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+              </div>
+            @endif
+
+            @if ($laporan->foto_penyelesaian)
+              <div class="damage-photo-card">
+                <span class="damage-photo-label">Foto bukti penyelesaian (Admin)</span>
+                <a class="damage-photo-link" href="{{ asset($laporan->foto_penyelesaian) }}" target="_blank" rel="noopener">
+                  <img src="{{ asset($laporan->foto_penyelesaian) }}" alt="Foto penyelesaian {{ $laporan->nama_alat_unit }}" class="damage-detail-photo" />
+                </a>
+                <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+              </div>
+            @endif
+          </div>
+        </div>
       </section>
 
       @if ($menunggu)
@@ -181,9 +243,6 @@
             });
             if (!response.ok) throw new Error('Tinjauan gagal disimpan. Silakan coba lagi.');
             const data = await response.json();
-            const badge = row.querySelector('[data-review-badge]');
-            badge.textContent = data.tinjauan;
-            badge.className = 'badge ' + (data.tinjauan === 'Disetujui' ? 'badge-ok' : 'badge-danger');
             row.querySelectorAll('[data-review-form]').forEach((itemForm) => {
               const value = itemForm.querySelector('[name="tinjauan_kalab"]').value;
               const button = itemForm.querySelector('button');

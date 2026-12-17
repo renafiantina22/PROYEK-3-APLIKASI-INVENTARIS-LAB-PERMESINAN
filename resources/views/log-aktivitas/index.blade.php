@@ -66,7 +66,7 @@
         </table>
       </div>
       @if ($logs->hasPages())
-        <div class="card-body-pad">{{ $logs->links() }}</div>
+        <div class="card-body-pad">{{ $logs->links('vendor.pagination.inventaris', ['label' => 'aktivitas']) }}</div>
       @endif
     </section>
   </div>

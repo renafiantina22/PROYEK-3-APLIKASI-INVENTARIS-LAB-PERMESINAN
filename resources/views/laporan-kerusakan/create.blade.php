@@ -91,6 +91,7 @@
               </div>
             </div>
             <input type="hidden" id="unit-alat-id" name="unit_alat_id" value="{{ old('unit_alat_id', $selectedUnitAlat?->getKey()) }}" />
+            <span class="meta-note">Unit yang masih memiliki laporan kerusakan aktif atau sudah dihapuskan tidak ditampilkan.</span>
             @error('unit_alat_id')<span class="field-error">{{ $message }}</span>@enderror
           </div>
 

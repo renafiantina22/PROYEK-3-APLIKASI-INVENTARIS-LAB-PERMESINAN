@@ -66,8 +66,11 @@
                   >Pilih Aksi <span aria-hidden="true">▾</span></button>
                   <div class="act-dd-menu hidden" data-damage-action-menu="{{ $laporan->getKey() }}">
                     @if (auth()->user()?->hasRole('admin') && in_array($laporan->status, ['Dilaporkan', 'Diperiksa', 'Perlu Revisi'], true))
-  <a href="{{ route('kerusakan.tindak-lanjut.edit', $laporan) }}" class="act-dd-item">Tindak Lanjut</a>
-@endif
+                      <a href="{{ route('kerusakan.tindak-lanjut.edit', $laporan) }}" class="act-dd-item">Tindak Lanjut</a>
+                    @endif
+                    @if (auth()->user()?->hasRole('admin') && $laporan->status === 'Disetujui Kalab')
+                      <a href="{{ route('kerusakan.selesaikan.edit', $laporan) }}" class="act-dd-item">Selesaikan</a>
+                    @endif
                     <a href="{{ route('kerusakan.index', ['status' => $statusFilter, 'detail' => $laporan->getKey()]) }}" class="act-dd-item">Lihat Detail</a>
                     <a href="{{ route('kerusakan.index', ['status' => $statusFilter, 'tracking' => $laporan->getKey()]) }}" class="act-dd-item">Tracking Alur</a>
                   </div>

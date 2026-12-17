@@ -136,6 +136,12 @@ Route::middleware(['auth', 'role:admin,plp_teknisi'])
 
         Route::put('/{laporanKerusakan}/tindak-lanjut', [LaporanKerusakanController::class, 'updateTindakLanjut'])
             ->name('tindak-lanjut.update');
+
+        Route::get('/{laporanKerusakan}/selesaikan', [LaporanKerusakanController::class, 'editPenyelesaian'])
+            ->name('selesaikan.edit');
+
+        Route::put('/{laporanKerusakan}/selesaikan', [LaporanKerusakanController::class, 'storePenyelesaian'])
+            ->name('selesaikan.update');
     });
 
 Route::middleware(['auth', 'role:plp_teknisi'])
@@ -284,8 +290,20 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('/', [LaporanInventarisController::class, 'store'])
             ->name('store');
 
+        Route::get('/{laporanInventaris}/revisi', [LaporanInventarisController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{laporanInventaris}/revisi', [LaporanInventarisController::class, 'update'])
+            ->name('update');
+
         Route::get('/{laporanInventaris}/tracking', [LaporanInventarisController::class, 'tracking'])
             ->name('tracking');
+
+        Route::get('/{laporanInventaris}/unduh/pdf', [KalabLaporanInventarisExportController::class, 'pdf'])
+            ->name('pdf');
+
+        Route::get('/{laporanInventaris}/unduh/excel', [KalabLaporanInventarisExportController::class, 'excel'])
+            ->name('excel');
 
         Route::get('/{laporanInventaris}', [LaporanInventarisController::class, 'show'])
             ->name('show');

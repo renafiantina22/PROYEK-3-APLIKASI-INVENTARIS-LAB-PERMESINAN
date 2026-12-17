@@ -57,6 +57,9 @@
         <div><dt>Tinjauan Kalab</dt><dd><span class="badge {{ $statusKalabClass }}">{{ $laporanKerusakan->status_kalab ?: 'Belum Ditinjau' }}</span></dd></div>
         <div><dt>Tanggal Dilaporkan</dt><dd>{{ $laporanKerusakan->created_at?->format('d/m/Y H:i') ?? '—' }}</dd></div>
         <div><dt>Tanggal Tinjauan Kalab</dt><dd>{{ $laporanKerusakan->waktu_kalab ? \Illuminate\Support\Carbon::parse($laporanKerusakan->waktu_kalab)->format('d/m/Y H:i') : 'Belum ditinjau' }}</dd></div>
+        @if ($laporanKerusakan->waktu_selesai)
+          <div><dt>Tanggal Selesai</dt><dd>{{ $laporanKerusakan->waktu_selesai->format('d/m/Y H:i') }}</dd></div>
+        @endif
         @if ($peminjamanSumber)
           <div><dt>No. Peminjaman Sumber</dt><dd>{{ $peminjamanSumber->kode_peminjaman }}</dd></div>
           <div><dt>Peminjam</dt><dd>{{ $peminjamanSumber->nama_peminjam }}</dd></div>
@@ -69,11 +72,19 @@
         @if ($laporanKerusakan->catatan_revisi)
           <div class="damage-detail-wide"><dt>Catatan Revisi</dt><dd>{{ $laporanKerusakan->catatan_revisi }}</dd></div>
         @endif
+        @if ($laporanKerusakan->catatan_penyelesaian)
+          <div class="damage-detail-wide"><dt>Catatan Penyelesaian</dt><dd>{{ $laporanKerusakan->catatan_penyelesaian }}</dd></div>
+        @endif
       </dl>
     </div>
 
     <footer class="modal-footer">
-      <a href="{{ route('kerusakan.index', ['status' => $statusFilter]) }}" class="btn btn-primary">Tutup</a>
+      @if (auth()->user()?->hasRole('admin') && $laporanKerusakan->status === 'Disetujui Kalab')
+        <a href="{{ route('kerusakan.selesaikan.edit', $laporanKerusakan) }}" class="btn btn-primary">Selesaikan</a>
+        <a href="{{ route('kerusakan.index', ['status' => $statusFilter]) }}" class="btn btn-outline">Tutup</a>
+      @else
+        <a href="{{ route('kerusakan.index', ['status' => $statusFilter]) }}" class="btn btn-primary">Tutup</a>
+      @endif
     </footer>
   </section>
 </div>

@@ -5,8 +5,13 @@
 
 @section('header_actions')
   <div class="table-actions">
-    <a href="{{ route('laporan-inventaris.tracking', $laporanInventaris) }}" class="btn btn-primary">Lihat Tracking</a>
-    <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-outline">Kembali ke daftar</a>
+    @if ($laporanInventaris->status_laporan === 'Perlu Revisi')
+      <a href="{{ route('laporan-inventaris.edit', $laporanInventaris) }}" class="btn btn-primary btn-sm">Revisi &amp; Ajukan Ulang</a>
+    @endif
+    <a href="{{ route('laporan-inventaris.pdf', $laporanInventaris) }}" class="btn btn-outline btn-sm">Unduh PDF</a>
+    <a href="{{ route('laporan-inventaris.excel', $laporanInventaris) }}" class="btn btn-outline btn-sm">Unduh Excel</a>
+    <a href="{{ route('laporan-inventaris.tracking', $laporanInventaris) }}" class="btn btn-outline btn-sm">Lihat Tracking</a>
+    <a href="{{ route('laporan-inventaris.index') }}" class="btn btn-outline btn-sm">Kembali ke daftar</a>
   </div>
 @endsection
 

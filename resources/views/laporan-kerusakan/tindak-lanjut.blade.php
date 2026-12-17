@@ -12,9 +12,25 @@
     @csrf
     @method('PUT')
 
+    @if ($errors->any())
+      <div class="inline-alert inline-alert-danger">
+        <div>
+          <strong>Periksa kembali isian formulir:</strong>
+          <ul style="margin:6px 0 0 18px; padding:0;">
+            @foreach ($errors->all() as $error)
+              <li>{{ $error }}</li>
+            @endforeach
+          </ul>
+        </div>
+      </div>
+    @endif
+
     @if ($laporanKerusakan->catatan_revisi)
       <div class="inline-alert inline-alert-danger">
-        <strong>Catatan revisi Kalab:</strong> {{ $laporanKerusakan->catatan_revisi }}
+        <div>
+          <strong>Catatan revisi Kalab:</strong>
+          <div style="margin-top:4px; white-space:pre-wrap;">{{ $laporanKerusakan->catatan_revisi }}</div>
+        </div>
       </div>
     @endif
 
@@ -52,12 +68,34 @@
         <div class="input input-readonly" style="min-height:72px; height:auto; white-space:pre-wrap;">{{ $laporanKerusakan->deskripsi_kerusakan }}</div>
       </div>
 
-      @if ($laporanKerusakan->foto_kerusakan)
-        <div class="field-group" style="margin-top:16px;">
-          <label>Foto kerusakan dari pelapor</label>
-          <img src="{{ asset($laporanKerusakan->foto_kerusakan) }}" alt="Foto kerusakan {{ $laporanKerusakan->nama_alat_unit }}" class="item-thumb-preview" />
+      @php
+        $fotoPengembalian = $laporanKerusakan->rincianPengembalian?->pengembalian?->gambar;
+      @endphp
+      <div class="damage-photo-section">
+        <div class="damage-photo-grid">
+          <div class="damage-photo-card">
+            <span class="damage-photo-label">Foto kerusakan dari pelapor (PLP/Teknisi)</span>
+            @if ($laporanKerusakan->foto_kerusakan)
+              <a class="damage-photo-link" href="{{ asset($laporanKerusakan->foto_kerusakan) }}" target="_blank" rel="noopener">
+                <img src="{{ asset($laporanKerusakan->foto_kerusakan) }}" alt="Foto kerusakan {{ $laporanKerusakan->nama_alat_unit }}" class="damage-detail-photo" />
+              </a>
+              <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+            @else
+              <div class="damage-photo-empty">Pelapor tidak melampirkan foto kerusakan.</div>
+            @endif
+          </div>
+
+          @if ($fotoPengembalian)
+            <div class="damage-photo-card">
+              <span class="damage-photo-label">Foto bukti pengembalian</span>
+              <a class="damage-photo-link" href="{{ asset($fotoPengembalian) }}" target="_blank" rel="noopener">
+                <img src="{{ asset($fotoPengembalian) }}" alt="Foto pengembalian {{ $laporanKerusakan->nama_alat_unit }}" class="damage-detail-photo" />
+              </a>
+              <span class="meta-note">Klik foto untuk melihat ukuran penuh.</span>
+            </div>
+          @endif
         </div>
-      @endif
+      </div>
     </section>
 
     <section class="card">
@@ -78,12 +116,14 @@
       </div>
 
       <div class="field-group" style="margin-top:14px;">
-        <label for="foto_tindak_lanjut">Foto bukti pemeriksaan (opsional, maksimal 2 MB)</label>
+        <label for="foto_tindak_lanjut">Foto bukti pemeriksaan (opsional, maksimal 5 MB)</label>
         <input id="foto_tindak_lanjut" type="file" name="foto_tindak_lanjut" class="input" accept="image/jpeg,image/png,image/webp" />
         @error('foto_tindak_lanjut')<span class="field-error">{{ $message }}</span>@enderror
         @if ($laporanKerusakan->foto_tindak_lanjut)
-          <p class="meta-note" style="margin-top:8px;">Foto bukti yang tersimpan saat ini:</p>
-          <img src="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" alt="Foto bukti tindak lanjut {{ $laporanKerusakan->nama_alat_unit }}" class="item-thumb-preview" />
+          <p class="meta-note" style="margin-top:8px;">Foto bukti yang tersimpan saat ini (klik untuk melihat ukuran penuh):</p>
+          <a class="damage-photo-link" href="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" target="_blank" rel="noopener">
+            <img src="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" alt="Foto bukti tindak lanjut {{ $laporanKerusakan->nama_alat_unit }}" class="damage-detail-photo" />
+          </a>
         @endif
       </div>
     </section>

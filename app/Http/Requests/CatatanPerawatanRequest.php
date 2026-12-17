@@ -27,7 +27,7 @@ class CatatanPerawatanRequest extends FormRequest
             'perawatan_berikutnya' => ['nullable', 'date'],
             'kondisi_setelah' => ['required', Rule::in(['Baik', 'Perlu perbaikan'])],
             'catatan' => ['nullable', 'string', 'max:5000'],
-            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 }

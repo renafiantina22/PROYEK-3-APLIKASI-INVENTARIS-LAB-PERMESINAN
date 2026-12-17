@@ -353,7 +353,7 @@ class LaporanInventarisReportService
                 'Tersedia: ' . $totalTersedia . ' | Dipinjam: ' . $totalDipinjam . ' | Rusak: ' . $totalRusakAtauTidakTersedia,
             ];
 
-            $catatanMap = $this->muatCatatanTerakhirUnit($unitCodes, $laporan->created_at);
+            $catatanMap = $this->muatCatatanTerakhirUnit($unitCodes, $laporan->updated_at ?? $laporan->created_at);
             $unitConditionRows = [];
             $unitConditionMeta = [];
             foreach ($parsedUnits as $index => $unit) {

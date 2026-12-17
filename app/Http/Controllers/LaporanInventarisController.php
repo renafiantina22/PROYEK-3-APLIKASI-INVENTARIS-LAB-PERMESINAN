@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreLaporanInventarisRequest;
+use App\Http\Requests\UpdateLaporanInventarisRequest;
 use App\Models\BahanHabisPakai;
 use App\Models\LaporanInventaris;
 use App\Models\RincianLaporan;
@@ -103,6 +104,87 @@ class LaporanInventarisController extends Controller
         $dataLaporan = $this->reportService->siapkanDataLaporan($laporanInventaris);
 
         return view('laporan-inventaris.show', compact('laporanInventaris', 'dataLaporan'));
+    }
+
+    public function edit(LaporanInventaris $laporanInventaris): View
+    {
+        abort_unless(
+            $laporanInventaris->status_laporan === 'Perlu Revisi',
+            403,
+            'Hanya laporan berstatus Perlu Revisi yang dapat direvisi dan diajukan ulang.'
+        );
+
+        $laporanInventaris->load([
+            'admin.user',
+            'rincianLaporan',
+            'keputusanPersetujuan.kalab.user',
+        ]);
+
+        $itemPerluCek = $laporanInventaris->rincianLaporan
+            ->where('tinjauan_kalab', 'Perlu Cek')
+            ->values();
+
+        return view('laporan-inventaris.edit', [
+            'laporanInventaris' => $laporanInventaris,
+            'itemPerluCek' => $itemPerluCek,
+            'laporanOptions' => self::LAPORAN_OPTIONS,
+            'kategoriPeriodeOptions' => self::KATEGORI_PERIODE_OPTIONS,
+            'periodeOptionsByKategori' => $this->periodeOptionsByKategori(),
+        ]);
+    }
+
+    public function update(
+        UpdateLaporanInventarisRequest $request,
+        LaporanInventaris $laporanInventaris
+    ): RedirectResponse {
+        $validated = $request->validated();
+        $perbaruiSnapshot = $request->boolean('perbarui_snapshot', true);
+
+        $laporan = DB::transaction(function () use ($laporanInventaris, $validated, $perbaruiSnapshot, $request): LaporanInventaris {
+            $laporanTerkini = LaporanInventaris::query()
+                ->whereKey($laporanInventaris->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless(
+                $laporanTerkini->status_laporan === 'Perlu Revisi',
+                403,
+                'Laporan ini tidak dalam status Perlu Revisi.'
+            );
+
+            $laporanTerkini->update([
+                'isi_laporan' => trim($validated['isi_laporan']),
+                'kategori_periode' => $validated['kategori_periode'],
+                'periode' => trim($validated['periode']),
+                'catatan_pengantar' => filled($validated['catatan_pengantar'] ?? null)
+                    ? trim($validated['catatan_pengantar'])
+                    : null,
+                'status_laporan' => 'Ditinjau Kalab',
+                'status_kalab' => 'Belum Ditinjau',
+                'keputusan_kalab' => null,
+                'catatan_revisi' => null,
+            ]);
+
+            if ($perbaruiSnapshot) {
+                $laporanTerkini->rincianLaporan()->delete();
+                $this->buatSnapshotInventaris($laporanTerkini);
+            } else {
+                $laporanTerkini->rincianLaporan()->update(['tinjauan_kalab' => null]);
+            }
+
+            $this->logAktivitasService->catat(
+                $request->user(),
+                'Merevisi dan mengajukan ulang laporan inventaris ' . $laporanTerkini->nomor_dokumen
+                . ' untuk periode ' . $laporanTerkini->periode
+                . ($perbaruiSnapshot ? ' (snapshot diperbarui)' : ' (snapshot dipertahankan)')
+            );
+
+            return $laporanTerkini;
+        });
+
+        return redirect()
+            ->route('laporan-inventaris.index')
+            ->with('success', "Laporan {$laporan->nomor_dokumen} berhasil direvisi dan diajukan ulang untuk ditinjau Kalab.");
     }
 
     public function tracking(LaporanInventaris $laporanInventaris): View

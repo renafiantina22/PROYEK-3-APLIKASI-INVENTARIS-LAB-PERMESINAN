@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SelesaikanKerusakanRequest;
 use App\Http\Requests\StoreLaporanKerusakanRequest;
 use App\Http\Requests\TindakLanjutKerusakanRequest;
 use App\Http\Requests\UpdateLaporanKerusakanRequest;
@@ -13,6 +14,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class LaporanKerusakanController extends Controller
@@ -85,7 +88,10 @@ class LaporanKerusakanController extends Controller
 
     public function create(Request $request): View
     {
-        $unitAlats = UnitAlat::with('jenisAlat')
+        $unitAlats = UnitAlat::with(['jenisAlat', 'area', 'lemari', 'rak'])
+            ->whereDoesntHave('laporanKerusakan', static function ($query): void {
+                $query->whereNotIn('status', LaporanKerusakan::STATUS_TIDAK_MEMBLOKIR);
+            })
             ->orderBy('kode_inventaris')
             ->get();
         $selectedUnitAlatId = (int) old('unit_alat_id', $request->query('unit_alat_id', 0));
@@ -128,6 +134,25 @@ class LaporanKerusakanController extends Controller
 
         try {
             DB::transaction(function () use ($data, $unitAlat, $request): void {
+                if ($unitAlat) {
+                    $lockedUnit = UnitAlat::query()
+                        ->whereKey($unitAlat->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $laporanMemblokir = LaporanKerusakan::laporanMemblokirUntukUnit($lockedUnit->getKey());
+
+                    if ($laporanMemblokir) {
+                        $pesan = $laporanMemblokir->status === 'Dihapuskan'
+                            ? 'Unit alat ini sudah dihapuskan dari inventaris dan tidak dapat dilaporkan lagi.'
+                            : 'Unit alat ini masih memiliki laporan kerusakan aktif (' . $laporanMemblokir->status . ') yang belum diselesaikan.';
+
+                        throw ValidationException::withMessages([
+                            'unit_alat_id' => $pesan,
+                        ]);
+                    }
+                }
+
                 LaporanKerusakan::create($data);
 
                 if ($unitAlat) {
@@ -222,6 +247,7 @@ class LaporanKerusakanController extends Controller
             'unitAlat.jenisAlat',
             'bahanHabisPakai',
             'plpTeknisi.user',
+            'rincianPengembalian.pengembalian',
         ]);
 
         return view('laporan-kerusakan.tindak-lanjut', compact('laporanKerusakan'));
@@ -287,7 +313,146 @@ class LaporanKerusakanController extends Controller
             ->with('success', 'Hasil pemeriksaan dan tindak lanjut berhasil diajukan kepada Kalab.');
     }
 
-private function prepareReportData(array $data): array
+    public function editPenyelesaian(LaporanKerusakan $laporanKerusakan): View
+    {
+        abort_unless($laporanKerusakan->status === 'Disetujui Kalab', 403);
+
+        $laporanKerusakan->load([
+            'unitAlat.jenisAlat',
+            'unitAlat.area',
+            'unitAlat.lemari',
+            'unitAlat.rak',
+            'bahanHabisPakai',
+            'plpTeknisi.user',
+            'rincianPengembalian.pengembalian',
+            'keputusanPersetujuan.kalab.user',
+        ]);
+
+        return view('laporan-kerusakan.selesaikan', compact('laporanKerusakan'));
+    }
+
+    public function storePenyelesaian(
+        SelesaikanKerusakanRequest $request,
+        LaporanKerusakan $laporanKerusakan
+    ): RedirectResponse {
+        $data = $request->validated();
+        $foto = $request->file('foto_penyelesaian');
+        $fotoBaru = $foto
+            ? LaporanKerusakan::storeUploadedImage($foto, 'laporan-kerusakan/penyelesaian')
+            : null;
+
+        if ($foto && ! $fotoBaru) {
+            return back()
+                ->withInput()
+                ->withErrors(['foto_penyelesaian' => 'Foto bukti penyelesaian gagal disimpan. Silakan coba unggah ulang.']);
+        }
+
+        $statusAkhir = 'Diperbaiki';
+        $unitDipulihkan = false;
+        $fotoLama = $laporanKerusakan->foto_penyelesaian;
+
+        try {
+            DB::transaction(function () use (
+                $laporanKerusakan,
+                $data,
+                $fotoBaru,
+                $request,
+                &$statusAkhir,
+                &$unitDipulihkan
+            ): void {
+                $laporanTerkini = LaporanKerusakan::query()
+                    ->whereKey($laporanKerusakan->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                abort_unless($laporanTerkini->status === 'Disetujui Kalab', 403);
+
+                $isPenghapusan = $laporanTerkini->tindak_lanjut === 'Ajukan penghapusan';
+                $statusAkhir = $isPenghapusan ? 'Dihapuskan' : 'Diperbaiki';
+                $catatanPenyelesaian = trim((string) $data['catatan_penyelesaian']);
+                $kodeLaporan = 'DMG-' . str_pad((string) $laporanTerkini->getKey(), 2, '0', STR_PAD_LEFT);
+
+                $laporanTerkini->update([
+                    'status' => $statusAkhir,
+                    'catatan_penyelesaian' => $catatanPenyelesaian,
+                    'foto_penyelesaian' => $fotoBaru ?? $laporanTerkini->foto_penyelesaian,
+                    'waktu_selesai' => now(),
+                ]);
+
+                if ($laporanTerkini->unit_alat_id) {
+                    $unitAlat = UnitAlat::query()
+                        ->whereKey($laporanTerkini->unit_alat_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($unitAlat) {
+                        if ($isPenghapusan) {
+                            $unitAlat->update([
+                                'kondisi' => 'Rusak',
+                                'status' => 'Tidak tersedia',
+                                'catatan' => Str::limit('Dihapuskan (' . $kodeLaporan . '): ' . $catatanPenyelesaian, 500, '...'),
+                            ]);
+                            $unitAlat->recordHistory(
+                                $request->user()->getKey(),
+                                'Penghapusan Alat',
+                                'Penghapusan selesai (' . $kodeLaporan . '): ' . $catatanPenyelesaian
+                            );
+                        } else {
+                            $masihAdaKerusakanAktif = LaporanKerusakan::query()
+                                ->where('unit_alat_id', $unitAlat->getKey())
+                                ->where('id_kerusakan', '!=', $laporanTerkini->getKey())
+                                ->whereNotIn('status', ['Selesai', 'Diperbaiki', 'Dihapuskan', 'Ditolak Kalab'])
+                                ->exists();
+
+                            if (! $masihAdaKerusakanAktif) {
+                                $unitAlat->update([
+                                    'kondisi' => 'Baik',
+                                    'status' => 'Tersedia',
+                                ]);
+                                $unitDipulihkan = true;
+                            }
+
+                            $unitAlat->recordHistory(
+                                $request->user()->getKey(),
+                                'Perbaikan Selesai',
+                                'Perbaikan selesai (' . $kodeLaporan . '): ' . $catatanPenyelesaian
+                            );
+                        }
+                    }
+                }
+
+                $aksiLog = $isPenghapusan
+                    ? 'Menyelesaikan penghapusan aset untuk '
+                    : 'Menyelesaikan perbaikan kerusakan untuk ';
+                $this->logAktivitasService->catat(
+                    $request->user(),
+                    $aksiLog . $laporanTerkini->nama_alat_unit . ' (' . $kodeLaporan . ')'
+                );
+            });
+        } catch (Throwable $exception) {
+            if ($fotoBaru) {
+                LaporanKerusakan::removeStoredFile($fotoBaru);
+            }
+
+            throw $exception;
+        }
+
+        if ($fotoBaru && $fotoLama) {
+            LaporanKerusakan::removeStoredFile($fotoLama);
+        }
+
+        $pesan = $statusAkhir === 'Dihapuskan'
+            ? 'Penghapusan aset telah diselesaikan. Unit alat tetap berstatus Tidak tersedia untuk jejak audit.'
+            : ($unitDipulihkan
+                ? 'Perbaikan telah diselesaikan. Kondisi unit alat kembali Baik dan berstatus Tersedia.'
+                : 'Perbaikan telah diselesaikan.');
+
+        return redirect()
+            ->route('kerusakan.index')
+            ->with('success', $pesan);
+    }
+
+    private function prepareReportData(array $data): array
     {
         $bagianRusak = $data['bagian_rusak'];
         $bagianLainnya = trim((string) ($data['bagian_rusak_lainnya'] ?? ''));

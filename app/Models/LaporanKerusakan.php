@@ -11,11 +11,46 @@ class LaporanKerusakan extends Model
 {
     use HasGambar;
 
+    /**
+     * Status laporan kerusakan yang tidak memblokir pelaporan ulang pada unit yang sama.
+     *
+     * @var list<string>
+     */
+    public const STATUS_TIDAK_MEMBLOKIR = [
+        'Selesai',
+        'Diperbaiki',
+        'Ditolak Kalab',
+    ];
+
     protected $table = 'laporan_kerusakan';
 
     protected $primaryKey = 'id_kerusakan';
 
     protected $guarded = ['id_kerusakan'];
+
+    public static function laporanMemblokirUntukUnit(int $unitAlatId, ?int $ignoreKerusakanId = null): ?self
+    {
+        return self::query()
+            ->where('unit_alat_id', $unitAlatId)
+            ->whereNotIn('status', self::STATUS_TIDAK_MEMBLOKIR)
+            ->when(
+                $ignoreKerusakanId !== null,
+                static fn ($query) => $query->where('id_kerusakan', '!=', $ignoreKerusakanId)
+            )
+            ->latest('id_kerusakan')
+            ->first();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'waktu_kalab' => 'datetime',
+            'waktu_selesai' => 'datetime',
+        ];
+    }
 
     public function unitAlat(): BelongsTo
     {

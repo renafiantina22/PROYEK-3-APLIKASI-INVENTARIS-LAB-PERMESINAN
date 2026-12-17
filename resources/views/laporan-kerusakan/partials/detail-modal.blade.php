@@ -54,11 +54,51 @@
           <div class="damage-detail-wide"><dt>Catatan Revisi</dt><dd>{{ $laporanKerusakan->catatan_revisi }}</dd></div>
         @endif
         <div class="damage-detail-wide"><dt>Deskripsi Laporan</dt><dd>{{ $laporanKerusakan->deskripsi_kerusakan }}</dd></div>
+        @if ($laporanKerusakan->waktu_selesai)
+          <div><dt>Waktu Selesai</dt><dd>{{ $laporanKerusakan->waktu_selesai->format('d/m/Y H:i') }}</dd></div>
+        @endif
+        @if ($laporanKerusakan->catatan_penyelesaian)
+          <div class="damage-detail-wide"><dt>Catatan Penyelesaian</dt><dd>{{ $laporanKerusakan->catatan_penyelesaian }}</dd></div>
+        @endif
         @if ($laporanKerusakan->foto_kerusakan)
-          <div class="damage-detail-wide"><dt>Foto Kerusakan</dt><dd><img class="damage-detail-photo" src="{{ asset($laporanKerusakan->foto_kerusakan) }}" alt="Foto kerusakan {{ $laporanKerusakan->nama_alat_unit }}" /></dd></div>
+          <div class="damage-detail-wide">
+            <dt>Foto Kerusakan (PLP/Teknisi)</dt>
+            <dd>
+              <a class="damage-photo-link" href="{{ asset($laporanKerusakan->foto_kerusakan) }}" target="_blank" rel="noopener">
+                <img class="damage-detail-photo" src="{{ asset($laporanKerusakan->foto_kerusakan) }}" alt="Foto kerusakan {{ $laporanKerusakan->nama_alat_unit }}" />
+              </a>
+            </dd>
+          </div>
         @endif
         @if ($laporanKerusakan->foto_tindak_lanjut)
-          <div class="damage-detail-wide"><dt>Foto Bukti Tindak Lanjut</dt><dd><img class="damage-detail-photo" src="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" alt="Bukti tindak lanjut {{ $laporanKerusakan->nama_alat_unit }}" /></dd></div>
+          <div class="damage-detail-wide">
+            <dt>Foto Bukti Pemeriksaan (Admin)</dt>
+            <dd>
+              <a class="damage-photo-link" href="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" target="_blank" rel="noopener">
+                <img class="damage-detail-photo" src="{{ asset($laporanKerusakan->foto_tindak_lanjut) }}" alt="Bukti tindak lanjut {{ $laporanKerusakan->nama_alat_unit }}" />
+              </a>
+            </dd>
+          </div>
+        @endif
+        @if ($pengembalian?->gambar)
+          <div class="damage-detail-wide">
+            <dt>Foto Bukti Pengembalian</dt>
+            <dd>
+              <a class="damage-photo-link" href="{{ asset($pengembalian->gambar) }}" target="_blank" rel="noopener">
+                <img class="damage-detail-photo" src="{{ asset($pengembalian->gambar) }}" alt="Foto pengembalian {{ $laporanKerusakan->nama_alat_unit }}" />
+              </a>
+            </dd>
+          </div>
+        @endif
+        @if ($laporanKerusakan->foto_penyelesaian)
+          <div class="damage-detail-wide">
+            <dt>Foto Bukti Penyelesaian</dt>
+            <dd>
+              <a class="damage-photo-link" href="{{ asset($laporanKerusakan->foto_penyelesaian) }}" target="_blank" rel="noopener">
+                <img class="damage-detail-photo" src="{{ asset($laporanKerusakan->foto_penyelesaian) }}" alt="Foto penyelesaian {{ $laporanKerusakan->nama_alat_unit }}" />
+              </a>
+            </dd>
+          </div>
         @endif
       </dl>
     </div>

@@ -35,7 +35,7 @@
     $rows = $section['rows'];
     $rowMetaList = $section['row_meta'];
     $isInteractiveSection = $canReview && $section['reviewable'];
-    $colCount = count($columns) + ($isInteractiveSection ? 2 : 0);
+    $colCount = count($columns) + ($isInteractiveSection ? 1 : 0);
   @endphp
 
   <section id="section-{{ $section['key'] }}" class="card">
@@ -63,7 +63,6 @@
               <th>{{ $column[0] }}</th>
             @endforeach
             @if ($isInteractiveSection)
-              <th>Hasil Tinjauan Kalab</th>
               <th>Tindakan Peninjauan</th>
             @endif
           </tr>
@@ -104,7 +103,6 @@
               @endforeach
 
               @if ($isInteractiveSection)
-                <td><span data-review-badge class="badge {{ $hasilClass }}">{{ $hasilText }}</span></td>
                 <td>
                   @if ($menunggu && $rincianId)
                     <div class="table-actions">
@@ -121,7 +119,7 @@
                     </div>
                     <small data-review-error role="alert" hidden></small>
                   @else
-                    <span class="meta-note">Tinjauan ditutup</span>
+                    <span class="badge {{ $hasilClass }}">{{ $hasilText }}</span>
                   @endif
                 </td>
               @endif
