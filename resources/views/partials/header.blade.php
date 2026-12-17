@@ -14,6 +14,97 @@
       default => 'Staf Lab',
   };
   $logoutUrl = \Illuminate\Support\Facades\Route::has('logout') ? route('logout') : '#';
+  $routeName = (string) (request()->route()?->getName() ?? '');
+  $pageHelp = match (true) {
+      str_starts_with($routeName, 'jenis-alat.') => [
+          'title' => 'Panduan Katalog Alat',
+          'text' => 'Katalog Alat menyimpan data induk jenis alat beserta fotonya untuk dipakai seluruh unit INV.',
+          'steps' => [
+              'Tambah atau ubah nama, kategori, kelompok ukur, spesifikasi, dan gambar di halaman Katalog Alat.',
+              'Klik Lihat Unit untuk melihat daftar unit fisik (INV) yang terhubung ke katalog tersebut.',
+              'Katalog yang masih memiliki unit tidak dapat dihapus sebelum unitnya dipindahkan atau dihapus.',
+          ],
+      ],
+      str_starts_with($routeName, 'alat.') => [
+          'title' => 'Panduan Daftar Alat (Unit)',
+          'text' => 'Setiap baris adalah satu unit alat fisik dengan nomor inventaris (INV) dan lokasi penyimpanannya.',
+          'steps' => [
+              'Gunakan pencarian dan filter untuk menemukan unit berdasarkan kode INV, nama, merek, atau area.',
+              'Saat menambah unit baru, pilih Katalog Alat yang sesuai agar foto dan spesifikasi langsung terhubung.',
+              'Status unit yang sedang Dipinjam tidak dapat diubah langsung kecuali lewat proses pengembalian.',
+          ],
+      ],
+      str_starts_with($routeName, 'bahan.') => [
+          'title' => 'Panduan Barang Habis Pakai',
+          'text' => 'Kelola stok barang konsumsi dan pakai ulang beserta batas minimum agar status menipis terpantau.',
+          'steps' => [
+              'Pilih sifat Sekali habis untuk bahan yang habis dipakai, atau Pakai ulang untuk barang yang kembali ke stok.',
+              'Atur stok minimum; sistem otomatis menandai Stok menipis saat jumlah mencapai batas minimum.',
+              'Gunakan tombol penyesuaian stok untuk mencatat barang masuk atau keluar harian.',
+          ],
+      ],
+      str_starts_with($routeName, 'lokasi.') => [
+          'title' => 'Panduan Lokasi Penyimpanan',
+          'text' => 'Atur struktur Area, Lemari, dan Rak penyimpanan lalu tambahkan unit alat langsung ke lokasi tersebut.',
+          'steps' => [
+              'Buka Area terlebih dahulu untuk melihat atau menambah Lemari, Rak, serta unit di dalamnya.',
+              'Penambahan unit dari dalam lokasi akan mengunci Area/Lemari/Rak secara otomatis.',
+          ],
+      ],
+      str_starts_with($routeName, 'persetujuan.') => [
+          'title' => 'Panduan Persetujuan Peminjaman',
+          'text' => 'Verifikasi pengajuan peminjam, pilih unit fisik yang diserahkan, lalu periksa kelengkapan awal.',
+          'steps' => [
+              'Periksa ketersediaan stok alat/bahan pada kartu pengajuan sebelum menyetujui.',
+              'Tentukan unit spesifik yang diserahkan jika diperlukan, centang kelengkapan/kebersihan, lalu klik Setujui.',
+              'Jika stok kurang atau jadwal bentrok, pilih Tolak dan isi alasan penolakan yang jelas.',
+          ],
+      ],
+      str_starts_with($routeName, 'pengembalian.') || str_starts_with($routeName, 'peminjaman.') => [
+          'title' => 'Panduan Peminjaman Aktif & Pengembalian',
+          'text' => 'Pantau peminjaman berjalan termasuk penanda Terlambat dan catat kondisi pengembalian tiap item.',
+          'steps' => [
+              'Gunakan filter Terlambat untuk memprioritaskan transaksi yang melewati batas waktu kembali.',
+              'Saat pengembalian, periksa kondisi tiap unit (Baik, Rusak, atau Hilang), kelengkapan, dan kebersihan.',
+              'Unit yang dikembalikan Rusak atau Hilang otomatis membuat laporan kerusakan dan berstatus Tidak tersedia.',
+          ],
+      ],
+      str_starts_with($routeName, 'perawatan.') || str_starts_with($routeName, 'kerusakan.') => [
+          'title' => 'Panduan Perawatan & Kerusakan',
+          'text' => 'Jadwalkan perawatan rutin, catat hasil pemeriksaan, dan laporkan kerusakan untuk ditindaklanjuti.',
+          'steps' => [
+              'PLP membuat jadwal perawatan dan mencatat hasil pengerjaan rutin pada unit alat.',
+              'Jika ada kerusakan, kirim laporan beserta foto; unit otomatis menjadi Tidak tersedia.',
+              'Admin mengusulkan tindak lanjut perbaikan/penghapusan lalu Kalab memberikan keputusan akhir.',
+          ],
+      ],
+      str_starts_with($routeName, 'laporan-inventaris.') || str_starts_with($routeName, 'kalab.') => [
+          'title' => 'Panduan Laporan & Persetujuan Kalab',
+          'text' => 'Laporan inventaris menyimpan snapshot kondisi aset saat dibuat untuk ditinjau dan disetujui Kalab.',
+          'steps' => [
+              'Admin membuat laporan inventaris periodik yang mengunci salinan data alat dan bahan.',
+              'Kalab meninjau rincian item terlebih dahulu sebelum menekan tombol Setujui dokumen.',
+              'Dokumen dapat diunduh dalam format PDF atau Excel dari halaman detail laporan.',
+          ],
+      ],
+      str_starts_with($routeName, 'pengguna.') => [
+          'title' => 'Panduan Kelola Pengguna',
+          'text' => 'Kelola akun Staf (Admin, PLP, Kalab) dan akun terminal Peminjam beserta status aktifnya.',
+          'steps' => [
+              'Akun berstatus Nonaktif otomatis ditolak saat mencoba masuk ke sistem.',
+              'Sistem menjaga minimal satu akun Admin aktif tetap tersedia dan mencegah penghapusan akun yang sedang dipakai.',
+          ],
+      ],
+      default => [
+          'title' => 'Panduan Cepat Aplikasi (' . $roleLabel . ')',
+          'text' => 'Gunakan menu samping atau Cari menu (Ctrl+K) untuk berpindah halaman sesuai hak akses ' . $roleLabel . '.',
+          'steps' => [
+              'Admin: mengelola Katalog Alat, Daftar Alat, Barang Habis Pakai, Lokasi, Pengguna, dan membuat Laporan Inventaris.',
+              'PLP / Teknisi: mengelola Paket Praktikum, menyetujui peminjaman, mencatat pengembalian, perawatan, dan lapor kerusakan.',
+              'Kalab: meninjau item laporan inventaris, memutuskan laporan kerusakan, serta mengunduh laporan PDF/Excel.',
+          ],
+      ],
+  };
 @endphp
 
 <header class="shell-header">
@@ -34,6 +125,14 @@
     <span class="nav-search-placeholder">Cari menu…</span>
     <kbd class="nav-search-kbd">Ctrl K</kbd>
   </button>
+
+  @include('partials.help-tip', [
+    'class' => 'help-tip-btn-header',
+    'label' => 'Bantuan halaman ini',
+    'title' => $pageHelp['title'],
+    'text' => $pageHelp['text'],
+    'steps' => $pageHelp['steps'],
+  ])
   
 
   <div class="account-menu-wrap" id="account-menu-wrap">

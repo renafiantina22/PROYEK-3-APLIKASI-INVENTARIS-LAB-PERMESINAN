@@ -380,4 +380,169 @@
       runLiveFilter(form);
     });
   }
+
+  let activeHelpTrigger = null;
+  let helpPopoverEl = null;
+  let helpDialogEl = null;
+
+  const ensureHelpPopover = () => {
+    if (helpPopoverEl) return helpPopoverEl;
+    const el = document.createElement('div');
+    el.id = 'help-tip-popover';
+    el.className = 'help-tip-popover hidden';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', 'Info penggunaan');
+    el.innerHTML =
+      '<p class="help-tip-popover-text" id="help-tip-popover-text"></p>' +
+      '<div class="help-tip-popover-actions" id="help-tip-popover-actions">' +
+        '<button type="button" class="help-tip-more-btn" id="help-tip-more-btn">Pelajari lebih lanjut</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    helpPopoverEl = el;
+    return el;
+  };
+
+  const ensureHelpDialog = () => {
+    if (helpDialogEl) return helpDialogEl;
+    const dlg = document.createElement('dialog');
+    dlg.id = 'help-guide-dialog';
+    dlg.className = 'help-dialog';
+    dlg.setAttribute('closedby', 'any');
+    dlg.setAttribute('aria-labelledby', 'help-dialog-title');
+    dlg.innerHTML =
+      '<div class="help-dialog-head">' +
+        '<h1 id="help-dialog-title">Panduan Penggunaan</h1>' +
+        '<form method="dialog"><button type="submit" class="help-dialog-close" aria-label="Tutup">&times;</button></form>' +
+      '</div>' +
+      '<div class="help-dialog-body">' +
+        '<p id="help-dialog-summary" style="margin:0;"></p>' +
+        '<ol id="help-dialog-steps" class="help-dialog-steps"></ol>' +
+      '</div>' +
+      '<div class="help-dialog-foot">' +
+        '<form method="dialog"><button type="submit" class="btn btn-primary btn-sm">Mengerti</button></form>' +
+      '</div>';
+    document.body.appendChild(dlg);
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const outside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', (e) => {
+        pressedOutside = outside(e);
+      });
+      dlg.addEventListener('pointerup', (e) => {
+        if (pressedOutside && outside(e)) dlg.close();
+      });
+    }
+
+    helpDialogEl = dlg;
+    return dlg;
+  };
+
+  const closeHelpPopover = () => {
+    if (helpPopoverEl) helpPopoverEl.classList.add('hidden');
+    if (activeHelpTrigger) {
+      activeHelpTrigger.setAttribute('aria-expanded', 'false');
+      activeHelpTrigger = null;
+    }
+  };
+
+  const positionHelpPopover = (trigger, pop) => {
+    const rect = trigger.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const gap = 8;
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 12) {
+      left = Math.max(12, rect.right - popRect.width);
+    }
+    let top = rect.bottom + gap;
+    if (top + popRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - popRect.height - gap);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  };
+
+  const openHelpPopover = (trigger) => {
+    const pop = ensureHelpPopover();
+    const textEl = pop.querySelector('#help-tip-popover-text');
+    const actionsEl = pop.querySelector('#help-tip-popover-actions');
+    const moreBtn = pop.querySelector('#help-tip-more-btn');
+
+    const title = trigger.getAttribute('data-help-title') || 'Panduan Penggunaan';
+    const text = trigger.getAttribute('data-help-text') || '';
+    let steps = [];
+    try {
+      steps = JSON.parse(trigger.getAttribute('data-help-steps') || '[]');
+    } catch (_) {
+      steps = [];
+    }
+
+    if (textEl) textEl.textContent = text;
+    if (actionsEl) actionsEl.classList.toggle('hidden', !Array.isArray(steps) || steps.length === 0);
+    if (moreBtn) {
+      moreBtn.onclick = () => {
+        const dlg = ensureHelpDialog();
+        const titleEl = dlg.querySelector('#help-dialog-title');
+        const summaryEl = dlg.querySelector('#help-dialog-summary');
+        const stepsEl = dlg.querySelector('#help-dialog-steps');
+
+        if (titleEl) titleEl.textContent = title;
+        if (summaryEl) summaryEl.textContent = text;
+        if (stepsEl) {
+          stepsEl.innerHTML = '';
+          (Array.isArray(steps) ? steps : []).forEach((stepText) => {
+            const li = document.createElement('li');
+            li.textContent = String(stepText);
+            stepsEl.appendChild(li);
+          });
+        }
+        closeHelpPopover();
+        dlg.showModal();
+      };
+    }
+
+    if (activeHelpTrigger && activeHelpTrigger !== trigger) {
+      activeHelpTrigger.setAttribute('aria-expanded', 'false');
+    }
+    activeHelpTrigger = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+    pop.classList.remove('hidden');
+    positionHelpPopover(trigger, pop);
+  };
+
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+
+    const trigger = target.closest('[data-help-trigger]');
+    if (trigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeHelpTrigger === trigger && helpPopoverEl && !helpPopoverEl.classList.contains('hidden')) {
+        closeHelpPopover();
+      } else {
+        openHelpPopover(trigger);
+      }
+      return;
+    }
+
+    if (helpPopoverEl && !helpPopoverEl.contains(target)) {
+      closeHelpPopover();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeHelpPopover();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (activeHelpTrigger && helpPopoverEl && !helpPopoverEl.classList.contains('hidden')) {
+      positionHelpPopover(activeHelpTrigger, helpPopoverEl);
+    }
+  });
 })();

@@ -4,7 +4,19 @@
 
 @section('content')
   <div id="login-spotlight-card" class="spotlight-card auth-card">
-    <h1 class="auth-title">Masuk Staf / Terminal Lab</h1>
+    <div class="help-heading-row">
+      <h1 class="auth-title">Masuk Staf / Terminal Lab</h1>
+      @include('partials.help-tip', [
+        'label' => 'Bantuan cara masuk',
+        'title' => 'Panduan Masuk Aplikasi',
+        'text' => 'Masuk memakai akun staf atau akun terminal lab bersama. Setelah 5 kali gagal login, tunggu 60 detik.',
+        'steps' => [
+          'Staf (Admin, PLP/Teknisi, Kalab) masuk ke dashboard operasional sesuai peran masing-masing.',
+          'Mahasiswa peminjam menggunakan akun terminal lab (mis. komputer1) untuk membuka Portal Peminjaman.',
+          'Jika muncul keterangan akun Nonaktif atau lupa password, hubungi Admin laboratorium.',
+        ],
+      ])
+    </div>
     <p class="auth-desc">Gunakan username dan password akun Anda.</p>
 
     <div class="auth-card-body">

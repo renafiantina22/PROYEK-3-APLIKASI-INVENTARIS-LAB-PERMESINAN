@@ -31,6 +31,18 @@
 
     <div class="pm-top-actions">
       <button type="button" class="pm-btn out sm pm-cart-shortcut hidden" id="pm-cart-shortcut">Pilihan (0)</button>
+      @include('partials.help-tip', [
+        'class' => 'help-tip-btn-header',
+        'label' => 'Bantuan portal peminjaman',
+        'title' => 'Cara Mengajukan Peminjaman Lab',
+        'text' => 'Ikuti 4 tahap di atas. Pengajuan baru dapat diambil setelah diverifikasi dan disetujui petugas PLP.',
+        'steps' => [
+          'Tahap 1 Identitas: Isi NIM/NIP (jika pernah meminjam, nama & kelas terisi otomatis), nama, dan kelas/prodi.',
+          'Tahap 2 Katalog: Pilih Paket Praktikum, pilih unit alat fisik (INV), atau tambah bahan habis pakai.',
+          'Tahap 3 Jadwal: Tentukan jenis peminjaman (Praktikum, Dibawa Keluar, atau Antar-Lab) dan waktu kembali.',
+          'Tahap 4 Periksa: Pastikan semua data benar lalu klik Konfirmasi & Kirim Pengajuan.',
+        ],
+      ])
       <form method="POST" action="{{ route('logout') }}">
         @csrf
         <button type="submit" class="pm-btn sm pm-btn-logout">
@@ -394,6 +406,15 @@
         '</div>';
       };
 
+      const helpBtnHtml = (label, title, text, steps) => {
+        return '<button type="button" class="help-tip-btn" aria-label="' + esc(label) + '" aria-expanded="false" data-help-trigger' +
+          ' data-help-title="' + esc(title) + '"' +
+          ' data-help-text="' + esc(text) + '"' +
+          ' data-help-steps="' + esc(JSON.stringify(steps || [])) + '">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+        '</button>';
+      };
+
       const renderIdentitas = () => {
         const nimHintText = pm.nimNotice || 'Jika NIM / NIP pernah meminjam, nama dan kelas otomatis terisi.';
         const nimHintClass = pm.nimNoticeTone === 'ok' ? 'pm-nim-hint is-found' : 'pm-nim-hint';
@@ -653,7 +674,19 @@
 
         return '<main class="pm-wrap wide">' +
           '<div class="pm-catalog-heading">' +
-            '<h1>Katalog Peminjaman</h1>' +
+            '<span class="help-heading-row">' +
+              '<h1>Katalog Peminjaman</h1>' +
+              helpBtnHtml(
+                'Bantuan memilih katalog',
+                'Cara Memilih Paket, Unit Alat, & Bahan',
+                'Jika memilih Paket Praktikum, stok alat di dalamnya otomatis dialokasikan sebelum Anda memilih unit tambahan.',
+                [
+                  'Paket Praktikum berisi satu set alat dan bahan sekaligus; klik Lihat isi untuk memeriksa rinciannya.',
+                  'Untuk alat satuan, klik Pilih Unit untuk menentukan nomor inventaris (INV) fisik yang tersedia.',
+                  'Gunakan kolom pencarian atau filter kategori di bawah untuk menemukan item dengan cepat.',
+                ]
+              ) +
+            '</span>' +
             '<button type="button" id="pm-edit-identity" class="pm-btn out sm">Ubah Data Peminjam</button>' +
           '</div>' +
           '<div class="pm-layout">' + leftHtml + renderCart(t) + '</div>' +
@@ -707,7 +740,18 @@
           '<form id="pm-schedule-form" class="pm-card pm-step-card" novalidate>' +
             (pm.alert ? '<div class="pm-alert" role="alert">' + esc(pm.alert) + '</div>' : '') +
             '<fieldset class="pm-fieldset">' +
-              '<legend class="pm-step-legend">Jenis Peminjaman *</legend>' +
+              '<legend class="pm-step-legend"><span class="help-heading-row"><span>Jenis Peminjaman *</span>' +
+                helpBtnHtml(
+                  'Penjelasan jenis peminjaman',
+                  'Perbedaan Jenis Peminjaman',
+                  'Pilih sesuai lokasi dan durasi penggunaan alat agar form syarat yang muncul tepat.',
+                  [
+                    'Praktikum di Laboratorium: pengembalian di hari yang sama sesuai sesi praktikum.',
+                    'Dibawa Keluar Laboratorium: wajib mengisi tujuan lokasi dan penanggung jawab.',
+                    'Peminjaman Antar-Laboratorium: wajib mengisi laboratorium peminjam, tujuan, dan penanggung jawab.',
+                  ]
+                ) +
+              '</span></legend>' +
               (pm.errs.jenis_peminjaman ? '<span class="pm-err-msg" style="margin-bottom:8px;">' + esc(pm.errs.jenis_peminjaman) + '</span>' : '') +
               '<div class="pm-radios">' +
                 JENIS_OPTIONS.map((opt) =>

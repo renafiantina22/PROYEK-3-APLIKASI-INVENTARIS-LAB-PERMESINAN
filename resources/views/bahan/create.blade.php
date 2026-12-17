@@ -39,7 +39,18 @@
               <input id="brg-merek" name="merek" class="input" value="{{ old('merek') }}" placeholder="Opsional" />
             </div>
             <div class="field-group">
-              <label for="brg-sifat">Sifat <span class="req-star">*</span></label>
+              <span class="help-heading-row">
+                <label for="brg-sifat">Sifat <span class="req-star">*</span></label>
+                @include('partials.help-tip', [
+                  'label' => 'Penjelasan sifat barang',
+                  'title' => 'Perbedaan Sifat Barang',
+                  'text' => 'Sekali habis langsung berkurang permanen; Pakai ulang kembali ke stok jika kondisinya layak pakai.',
+                  'steps' => [
+                    'Pilih Sekali habis untuk bahan konsumsi seperti amplas, baut, pelumas, atau coolant.',
+                    'Pilih Pakai ulang untuk perlengkapan seperti sarung tangan atau kacamata pelindung yang dikembalikan.',
+                  ],
+                ])
+              </span>
               <select id="brg-sifat" name="sifat" class="select" required>
                 <option value="Sekali habis" {{ old('sifat', 'Sekali habis') === 'Sekali habis' ? 'selected' : '' }}>Sekali habis</option>
                 <option value="Pakai ulang" {{ old('sifat') === 'Pakai ulang' ? 'selected' : '' }}>Pakai ulang</option>
@@ -50,7 +61,19 @@
               <input id="brg-stok" type="number" min="0" name="stok" class="input" value="{{ old('stok', 10) }}" required />
             </div>
             <div class="field-group">
-              <label for="brg-min">Stok minimum <span class="req-star">*</span></label>
+              <span class="help-heading-row">
+                <label for="brg-min">Stok minimum <span class="req-star">*</span></label>
+                @include('partials.help-tip', [
+                  'label' => 'Penjelasan stok minimum',
+                  'title' => 'Cara Kerja Stok Minimum',
+                  'text' => 'Jika jumlah stok saat ini kurang dari atau sama dengan batas ini, status otomatis menjadi Stok menipis.',
+                  'steps' => [
+                    'Stok > batas minimum → status Tersedia.',
+                    'Stok 1 s.d. batas minimum → status Stok menipis.',
+                    'Stok = 0 → status Habis.',
+                  ],
+                ])
+              </span>
               <input id="brg-min" type="number" min="0" name="min_stok" class="input" value="{{ old('min_stok', 3) }}" required />
             </div>
             <div class="field-group">

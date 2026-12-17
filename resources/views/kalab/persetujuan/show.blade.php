@@ -68,7 +68,18 @@
 
       @if ($menunggu)
         <section class="card">
-          <h2 class="card-title">Keputusan akhir dokumen</h2>
+          <div class="help-heading-row">
+            <h2 class="card-title">Keputusan akhir dokumen</h2>
+            @include('partials.help-tip', [
+              'label' => 'Bantuan keputusan Kalab',
+              'title' => 'Aturan Keputusan Laporan Kalab',
+              'text' => 'Tombol Setujui baru aktif setelah seluruh item snapshot ditandai Disetujui terlebih dahulu.',
+              'steps' => [
+                'Klik Setujui pada setiap item snapshot di tabel atas atau gunakan tombol setujui semua item jika tersedia.',
+                'Jika ada data yang keliru atau perlu perbaikan, isi Catatan Kalab lalu pilih Tolak / Minta Revisi ke Admin.',
+              ],
+            ])
+          </div>
           <p class="meta-note" style="margin:6px 0 12px;">
             Setujui setelah semua {{ $review['label'] }} ditinjau. Jika ada item yang perlu dicek, kembalikan laporan kepada Admin dengan catatan.
           </p>

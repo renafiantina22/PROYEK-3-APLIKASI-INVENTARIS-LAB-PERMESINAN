@@ -7,7 +7,19 @@
 
 <div class="field-group">
   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <label for="alat-jenis-display">Katalog alat <span class="req-star">*</span></label>
+    <span class="help-heading-row">
+      <label for="alat-jenis-display">Katalog alat <span class="req-star">*</span></label>
+      @include('partials.help-tip', [
+        'label' => 'Penjelasan Katalog Alat',
+        'title' => 'Tentang Katalog Alat & Unit',
+        'text' => 'Katalog Alat adalah data induk jenis alat beserta gambarnya. Satu katalog bisa memiliki banyak unit INV.',
+        'steps' => [
+          'Klik Cari untuk memilih Katalog Alat yang sudah ada agar foto dan spesifikasi langsung terpakai.',
+          'Jika alat benar-benar baru, isi Nama alat, Kategori, dan Spesifikasi atau klik + Katalog Baru.',
+          'Upload dan ubah foto alat hanya dilakukan di menu Katalog Alat.',
+        ],
+      ])
+    </span>
     <button type="button" id="btn-open-new-jenis" class="explorer-crumb" style="font-size:12px; background:none; border:0; padding:0; cursor:pointer;">+ Katalog Baru</button>
   </div>
   <input type="hidden" id="alat-jenis-id" name="jenis_alat_id" value="{{ $currentJenisId }}" />
