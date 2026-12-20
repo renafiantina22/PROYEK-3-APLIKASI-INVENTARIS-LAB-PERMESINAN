@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Admin;
+use App\Models\Kajur;
 use App\Models\Kalab;
 use App\Models\Peminjam;
 use App\Models\PeranPengguna;
@@ -25,6 +26,7 @@ class PenggunaController extends Controller
         'admin' => 'Admin',
         'plp_teknisi' => 'PLP / Teknisi',
         'kalab' => 'Kalab',
+        'kajur' => 'Kajur',
         'peminjam' => 'Peminjam',
     ];
 
@@ -39,7 +41,7 @@ class PenggunaController extends Controller
         $status = (string) $request->query('status', 'Semua');
 
         $users = User::with(['peran', 'peminjam'])
-            ->when($tab === 'staf', fn ($q) => $q->whereIn('tipe_akun', ['admin', 'plp_teknisi', 'kalab']))
+            ->when($tab === 'staf', fn ($q) => $q->whereIn('tipe_akun', ['admin', 'plp_teknisi', 'kalab', 'kajur']))
             ->when($tab === 'peminjam', fn ($q) => $q->where('tipe_akun', 'peminjam'))
             ->when($query !== '', function ($q) use ($query) {
                 $q->where(function ($sub) use ($query) {
@@ -53,7 +55,7 @@ class PenggunaController extends Controller
                 });
             })
             ->when(in_array($status, ['Aktif', 'Nonaktif'], true), fn ($q) => $q->where('status', $status))
-            ->orderByRaw("CASE tipe_akun WHEN 'admin' THEN 1 WHEN 'plp_teknisi' THEN 2 WHEN 'kalab' THEN 3 ELSE 4 END")
+            ->orderByRaw("CASE tipe_akun WHEN 'admin' THEN 1 WHEN 'plp_teknisi' THEN 2 WHEN 'kalab' THEN 3 WHEN 'kajur' THEN 4 ELSE 5 END")
             ->orderBy('name')
             ->get();
 
@@ -64,7 +66,7 @@ class PenggunaController extends Controller
             'status' => $status,
             'counts' => [
                 'semua' => User::count(),
-                'staf' => User::whereIn('tipe_akun', ['admin', 'plp_teknisi', 'kalab'])->count(),
+                'staf' => User::whereIn('tipe_akun', ['admin', 'plp_teknisi', 'kalab', 'kajur'])->count(),
                 'peminjam' => User::where('tipe_akun', 'peminjam')->count(),
             ],
         ]);
@@ -321,6 +323,9 @@ class PenggunaController extends Controller
         if ($role !== 'kalab') {
             Kalab::where('user_id', $user->id)->delete();
         }
+        if ($role !== 'kajur') {
+            Kajur::where('user_id', $user->id)->delete();
+        }
         if ($role !== 'peminjam') {
             Peminjam::where('user_id', $user->id)->delete();
         }
@@ -329,6 +334,7 @@ class PenggunaController extends Controller
             'admin' => Admin::firstOrCreate(['user_id' => $user->id]),
             'plp_teknisi' => PlpTeknisi::firstOrCreate(['user_id' => $user->id]),
             'kalab' => Kalab::firstOrCreate(['user_id' => $user->id]),
+            'kajur' => Kajur::firstOrCreate(['user_id' => $user->id]),
             'peminjam' => Peminjam::updateOrCreate(
                 ['user_id' => $user->id],
                 [

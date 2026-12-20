@@ -53,6 +53,11 @@ class User extends Authenticatable
         return $this->hasOne(Kalab::class, 'user_id');
     }
 
+    public function kajur(): HasOne
+    {
+        return $this->hasOne(Kajur::class, 'user_id');
+    }
+
     public function peminjam(): HasOne
     {
         return $this->hasOne(Peminjam::class, 'user_id');
@@ -98,6 +103,7 @@ class User extends Authenticatable
             'admin' => 'Admin',
             'plp_teknisi' => 'PLP / Teknisi',
             'kalab' => 'Kalab',
+            'kajur' => 'Kajur',
             'peminjam' => 'Peminjam',
             default => 'Staf Lab',
         };

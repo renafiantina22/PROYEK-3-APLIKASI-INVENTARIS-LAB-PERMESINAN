@@ -8,11 +8,13 @@
     $isAdmin = $user->hasRole('admin');
     $isPlp = $user->hasRole('plp_teknisi');
     $isKalab = $user->hasRole('kalab');
+    $isKajur = $user->hasRole('kajur');
 
     $roleLabel = $user->peran?->nama ?? match ($user->tipe_akun) {
         'admin' => 'Admin',
         'plp_teknisi' => 'PLP / Teknisi',
         'kalab' => 'Kalab',
+        'kajur' => 'Kajur',
         default => 'Staf Lab',
     };
 
@@ -87,6 +89,37 @@
                 'href' => route('kalab.riwayat.index'),
             ],
         ];
+    } elseif ($isKajur) {
+        $statCards = [
+            [
+                'label' => 'Laporan Inventaris Disetujui',
+                'value' => $laporanInventarisKajurCount,
+                'hint' => 'Dokumen resmi hasil tinjauan Kalab',
+                'accent' => 'stat-accent-blue',
+                'href' => route('kajur.laporan.index'),
+            ],
+            [
+                'label' => 'Perbaikan & Penghapusan',
+                'value' => $laporanKerusakanKajurCount,
+                'hint' => $perbaikanDisetujuiKajurCount . ' perbaikan · ' . $penghapusanDisetujuiKajurCount . ' penghapusan',
+                'accent' => 'stat-accent-violet',
+                'href' => route('kajur.kerusakan.index'),
+            ],
+            [
+                'label' => 'Total Unit Alat',
+                'value' => $unitStats['total'],
+                'hint' => $unitStats['tersedia'] . ' tersedia · ' . $unitStats['rusak'] . ' rusak',
+                'accent' => 'stat-accent-green',
+                'href' => route('alat.index'),
+            ],
+            [
+                'label' => 'Total Barang Habis Pakai',
+                'value' => $bahanStats['total'],
+                'hint' => $stokPerluPengadaan . ' stok menipis / habis',
+                'accent' => 'stat-accent-orange',
+                'href' => route('bahan.index'),
+            ],
+        ];
     } else {
         $statCards = [
             [
@@ -142,6 +175,8 @@
         <p class="mumtaz-greeting-sub">
           @if ($isKalab)
             Ringkasan laporan inventaris resmi dan tindak lanjut kerusakan laboratorium.
+          @elseif ($isKajur)
+            Pemantauan inventaris laboratorium, laporan resmi, serta pengajuan perbaikan dan penghapusan yang telah disetujui Kalab.
           @elseif ($isPlp)
             Ringkasan operasional peminjaman, pengembalian, dan jadwal perawatan alat.
           @else
@@ -211,7 +246,7 @@
             </thead>
             <tbody>
               @forelse ($stokMenipisItems as $item)
-                <tr>
+                <tr class="{{ in_array($item->status, ['Stok menipis', 'Habis'], true) ? 'row-stock-low' : '' }}">
                   <td>
                     <div><strong>{{ $item->nama }}</strong></div>
                     <div class="meta-note">{{ $item->kode }}</div>
@@ -562,6 +597,71 @@
         </div>
       </section>
       <p class="meta-note">Kalab menjadi pihak terakhir yang meninjau dan menyetujui laporan inventaris serta usulan kerusakan dan perbaikan.</p>
+    @elseif ($isKajur)
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Laporan Inventaris Disetujui Kalab ({{ $laporanInventarisKajurCount }})</h2>
+          <a href="{{ route('kajur.laporan.index') }}" class="btn btn-outline btn-sm">Lihat Semua</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead><tr><th>No. Dokumen</th><th>Isi Laporan</th><th>Periode</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              @forelse ($laporanInventarisKajur as $laporan)
+                <tr>
+                  <td><strong>{{ $laporan->nomor_dokumen }}</strong></td>
+                  <td>{{ $laporan->isi_laporan }}</td>
+                  <td>{{ $laporan->kategori_periode }} · {{ $laporan->periode }}</td>
+                  <td><span class="badge badge-ok">{{ $laporan->status_laporan }}</span></td>
+                  <td>
+                    <div class="table-actions">
+                      <a href="{{ route('kajur.laporan.show', $laporan) }}" class="btn btn-primary btn-sm">Detail</a>
+                      <a href="{{ route('kajur.laporan.pdf', $laporan) }}" class="btn btn-outline btn-sm">PDF</a>
+                      <a href="{{ route('kajur.laporan.excel', $laporan) }}" class="btn btn-outline btn-sm">Excel</a>
+                    </div>
+                  </td>
+                </tr>
+              @empty
+                <tr><td colspan="5" class="inventory-empty-cell">Belum ada laporan inventaris yang disetujui Kalab.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-flush">
+        <div class="card-header-bar">
+          <h2 class="card-title">Perbaikan &amp; Penghapusan Disetujui Kalab ({{ $laporanKerusakanKajurCount }})</h2>
+          <a href="{{ route('kajur.kerusakan.index') }}" class="btn btn-outline btn-sm">Lihat Semua</a>
+        </div>
+        <div class="dash-table-scroll">
+          <table>
+            <thead><tr><th>ID</th><th>Alat / Bahan</th><th>Usulan</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              @forelse ($laporanKerusakanKajur as $laporan)
+                @php
+                  $kajurDmgClass = match ($laporan->status) {
+                      'Disetujui Kalab' => 'badge-info',
+                      'Diperbaiki', 'Selesai' => 'badge-ok',
+                      'Dihapuskan' => 'badge-solid',
+                      default => 'badge-neutral',
+                  };
+                  $kajurDmgLabel = $laporan->status === 'Diperbaiki' ? 'Selesai' : $laporan->status;
+                @endphp
+                <tr>
+                  <td><strong>DMG-{{ str_pad((string) $laporan->getKey(), 2, '0', STR_PAD_LEFT) }}</strong></td>
+                  <td><strong>{{ $laporan->nama_alat_unit }}</strong></td>
+                  <td>{{ $laporan->tindak_lanjut ?: '—' }}</td>
+                  <td><span class="badge {{ $kajurDmgClass }}">{{ $kajurDmgLabel }}</span></td>
+                  <td><a href="{{ route('kajur.kerusakan.show', $laporan) }}" class="btn btn-outline btn-sm">Detail</a></td>
+                </tr>
+              @empty
+                <tr><td colspan="5" class="inventory-empty-cell">Belum ada pengajuan perbaikan atau penghapusan yang disetujui Kalab.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </section>
     @endif
   </div>
 @endsection

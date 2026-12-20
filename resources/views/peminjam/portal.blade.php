@@ -656,12 +656,15 @@
           leftHtml += '<section class="pm-catalog-section"><h2 class="pm-catalog-section-title">Bahan / Barang</h2><div class="pm-grid">' +
             bs.map((b) => {
               const qty = pm.bahan[String(b.id)] || 0;
-              return '<div class="pm-item">' +
+              const canAdd = demandBahan(b.id) < b.stok;
+              return '<div class="pm-item' + (qty ? ' is-selected' : '') + '">' +
                 thumbHtml(b.gambar_url, b.nama, 'bahan', b.sifat, b.sifat === 'Pakai ulang' ? 'pm-b-blue' : 'pm-b-warn') +
                 '<b>' + esc(b.nama) + '</b>' +
                 '<span class="pm-muted">' + esc(b.spesifikasi) + '</span>' +
                 '<span>Tersedia ' + b.stok + ' ' + esc(b.satuan) + ' ' + badge(b.stok > 0 ? 'Tersedia' : 'Habis') + '</span>' +
-                '<div class="pm-row pm-push">' + qtyHtml(qty, 'bahan', b.id, demandBahan(b.id) < b.stok) + '</div>' +
+                '<div class="pm-row pm-push">' +
+                  '<button type="button" class="pm-btn ' + (qty ? '' : 'out ') + 'sm" style="width:100%;" data-inc-bahan="' + b.id + '" ' + (!canAdd ? 'disabled' : '') + '>' + (qty ? '+ Tambah (' + qty + ')' : 'Pilih') + '</button>' +
+                '</div>' +
               '</div>';
             }).join('') +
           '</div></section>';

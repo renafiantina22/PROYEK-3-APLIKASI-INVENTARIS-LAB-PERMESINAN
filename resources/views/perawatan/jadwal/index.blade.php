@@ -57,7 +57,19 @@
               <td>{{ $jadwal->jadwal_berikutnya->format('d/m/Y') }}</td>
               <td><span class="badge {{ $statusClass }}">{{ $statusLabel }}</span></td>
               <td>
-                <a href="{{ route('perawatan.catatan.create', ['jadwal' => $jadwal->getKey()]) }}" class="btn {{ $isDue ? 'btn-primary' : 'btn-outline' }} btn-sm">Catat</a>
+                <div class="table-actions">
+                  <a href="{{ route('perawatan.catatan.create', ['jadwal' => $jadwal->getKey()]) }}" class="btn {{ $isDue ? 'btn-primary' : 'btn-outline' }} btn-sm">Catat</a>
+                  <a href="{{ route('perawatan.jadwal.edit', $jadwal) }}" class="btn btn-outline btn-sm">Edit</a>
+                  <form
+                    method="POST"
+                    action="{{ route('perawatan.jadwal.destroy', $jadwal) }}"
+                    onsubmit="return confirm('Yakin ingin menghapus jadwal perawatan untuk {{ addslashes($jadwal->unitAlat?->jenisAlat?->nama ?? 'alat ini') }}?');"
+                  >
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger-outline btn-sm">Hapus</button>
+                  </form>
+                </div>
               </td>
             </tr>
           @empty

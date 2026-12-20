@@ -11,7 +11,7 @@
         'title' => 'Panduan Masuk Aplikasi',
         'text' => 'Masuk memakai akun staf atau akun terminal lab bersama. Setelah 5 kali gagal login, tunggu 60 detik.',
         'steps' => [
-          'Staf (Admin, PLP/Teknisi, Kalab) masuk ke dashboard operasional sesuai peran masing-masing.',
+          'Staf (Admin, PLP/Teknisi, Kalab, Kajur) masuk ke dashboard operasional sesuai peran masing-masing.',
           'Mahasiswa peminjam menggunakan akun terminal lab (mis. komputer1) untuk membuka Portal Peminjaman.',
           'Jika muncul keterangan akun Nonaktif atau lupa password, hubungi Admin laboratorium.',
         ],
@@ -40,7 +40,7 @@
             autocomplete="username"
             autocapitalize="none"
             spellcheck="false"
-            placeholder="admin, plp, kalab, komputer1"
+            placeholder="admin, plp, kalab, kajur, komputer1"
             aria-invalid="{{ $errors->has('username') ? 'true' : 'false' }}"
             required
           />

@@ -1689,8 +1689,14 @@ tbody tr:hover td {
   background: oklch(0.965 0.005 160 / 0.6);
 }
 
-.row-late td {
+.row-late td,
+.row-stock-low td {
   background: var(--color-danger-subtle);
+}
+
+tbody tr.row-late:hover td,
+tbody tr.row-stock-low:hover td {
+  background: oklch(0.94 0.025 25);
 }
 
 .row-result-bad td {

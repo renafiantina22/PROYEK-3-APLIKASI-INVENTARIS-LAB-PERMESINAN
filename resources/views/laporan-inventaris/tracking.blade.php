@@ -4,9 +4,23 @@
 @section('page_title', 'Tracking Laporan Inventaris')
 
 @section('header_actions')
+  @php
+    $trackingUser = auth()->user();
+    $backDetailRoute = $trackingUser?->hasRole('kalab')
+        ? route('kalab.persetujuan.show', $laporanInventaris->getKey())
+        : ($trackingUser?->hasRole('kajur')
+            ? route('kajur.laporan.show', $laporanInventaris)
+            : route('laporan-inventaris.show', $laporanInventaris));
+    $backListRoute = $trackingUser?->hasRole('kalab')
+        ? route('kalab.riwayat.index')
+        : ($trackingUser?->hasRole('kajur')
+            ? route('kajur.laporan.index')
+            : route('laporan-inventaris.index'));
+    $backListLabel = $trackingUser?->hasRole('kalab') ? 'Riwayat persetujuan' : 'Daftar laporan';
+  @endphp
   <div class="table-actions">
-    <a href="{{ auth()->user()?->hasRole('kalab') ? route('kalab.persetujuan.show', $laporanInventaris->getKey()) : route('laporan-inventaris.show', $laporanInventaris) }}" class="btn btn-outline">Kembali ke detail</a>
-    <a href="{{ auth()->user()?->hasRole('kalab') ? route('kalab.riwayat.index') : route('laporan-inventaris.index') }}" class="btn btn-outline">{{ auth()->user()?->hasRole('kalab') ? 'Riwayat persetujuan' : 'Daftar laporan' }}</a>
+    <a href="{{ $backDetailRoute }}" class="btn btn-outline">Kembali ke detail</a>
+    <a href="{{ $backListRoute }}" class="btn btn-outline">{{ $backListLabel }}</a>
   </div>
 @endsection
 

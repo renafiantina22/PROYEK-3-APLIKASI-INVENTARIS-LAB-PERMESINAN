@@ -10,6 +10,7 @@ use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\LaporanInventarisController;
 use App\Http\Controllers\KalabLaporanInventarisExportController;
+use App\Http\Controllers\KajurLaporanController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\PaketPraktikumController;
 use App\Http\Controllers\PeminjamPortalController;
@@ -32,7 +33,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 });
 
-Route::middleware(['auth', 'role:admin,plp_teknisi,kalab,peminjam'])->group(function () {
+Route::middleware(['auth', 'role:admin,plp_teknisi,kalab,kajur,peminjam'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
@@ -80,7 +81,7 @@ Route::middleware(['auth', 'role:admin,plp_teknisi'])->prefix('alat')->name('ala
     Route::post('/{unitAlat}/riwayat', [AlatController::class, 'storeRiwayat'])->name('riwayat.store');
 });
 
-Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('alat')->name('alat.')->group(function () {
+Route::middleware(['auth', 'role:admin,plp_teknisi,kalab,kajur'])->prefix('alat')->name('alat.')->group(function () {
     Route::get('/', [AlatController::class, 'index'])->name('index');
     Route::get('/{unitAlat}', [AlatController::class, 'show'])->name('show');
 });
@@ -94,7 +95,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('bahan')->name('bahan.')->grou
     Route::delete('/{bahan}', [BahanController::class, 'destroy'])->name('destroy');
 });
 
-Route::middleware(['auth', 'role:admin,plp_teknisi,kalab'])->prefix('bahan')->name('bahan.')->group(function () {
+Route::middleware(['auth', 'role:admin,plp_teknisi,kalab,kajur'])->prefix('bahan')->name('bahan.')->group(function () {
     Route::get('/', [BahanController::class, 'index'])->name('index');
 });
 
@@ -346,4 +347,25 @@ Route::middleware(['auth', 'role:kalab'])
 
         Route::get('/riwayat-persetujuan', [PersetujuanLaporanController::class, 'history'])
             ->name('kalab.riwayat.index');
+    });
+
+Route::middleware(['auth', 'role:kajur'])
+    ->prefix('kajur')
+    ->name('kajur.')
+    ->group(function () {
+        Route::get('/laporan-inventaris', [KajurLaporanController::class, 'laporanIndex'])
+            ->name('laporan.index');
+        Route::get('/laporan-inventaris/{laporanInventaris}/unduh/pdf', [KajurLaporanController::class, 'laporanPdf'])
+            ->name('laporan.pdf');
+        Route::get('/laporan-inventaris/{laporanInventaris}/unduh/excel', [KajurLaporanController::class, 'laporanExcel'])
+            ->name('laporan.excel');
+        Route::get('/laporan-inventaris/{laporanInventaris}/tracking', [KajurLaporanController::class, 'laporanTracking'])
+            ->name('laporan.tracking');
+        Route::get('/laporan-inventaris/{laporanInventaris}', [KajurLaporanController::class, 'laporanShow'])
+            ->name('laporan.show');
+
+        Route::get('/kerusakan', [KajurLaporanController::class, 'kerusakanIndex'])
+            ->name('kerusakan.index');
+        Route::get('/kerusakan/{laporanKerusakan}', [KajurLaporanController::class, 'kerusakanShow'])
+            ->name('kerusakan.show');
     });

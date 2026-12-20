@@ -23,7 +23,7 @@ class DashboardController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
-        $user = $request->user()->load(['peran', 'peminjam', 'plpTeknisi', 'kalab']);
+        $user = $request->user()->load(['peran', 'peminjam', 'plpTeknisi', 'kalab', 'kajur']);
 
         if ($user->hasRole('peminjam')) {
             return redirect()->route('peminjam.portal');
@@ -42,6 +42,16 @@ class DashboardController extends Controller
                 'laporanKerusakanKalab' => collect(),
                 'alatBermasalahKalabCount' => 0,
             ];
+        $kajurDashboardData = $user->hasRole('kajur')
+            ? $this->kajurDashboardData()
+            : [
+                'laporanInventarisKajurCount' => 0,
+                'laporanKerusakanKajurCount' => 0,
+                'perbaikanDisetujuiKajurCount' => 0,
+                'penghapusanDisetujuiKajurCount' => 0,
+                'laporanInventarisKajur' => collect(),
+                'laporanKerusakanKajur' => collect(),
+            ];
 
         return view('dashboard.index', array_merge(
             [
@@ -51,6 +61,7 @@ class DashboardController extends Controller
                     : collect(),
             ],
             $kalabDashboardData,
+            $kajurDashboardData,
             $this->inventorySummary(),
             $this->operationalSummary($plpId),
             $this->dashboardLists($plpId),
@@ -84,6 +95,35 @@ class DashboardController extends Controller
             'alatBermasalahKalabCount' => UnitAlat::query()
                 ->where(fn ($query) => $query->where('kondisi', 'Rusak')->orWhere('status', 'Tidak tersedia'))
                 ->count(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function kajurDashboardData(): array
+    {
+        $inventarisDisetujui = LaporanInventaris::query()
+            ->where('status_laporan', 'Disetujui Kalab');
+        $kerusakanDisetujui = LaporanKerusakan::query()
+            ->whereIn('status', KajurLaporanController::STATUS_KERUSAKAN_KAJUR);
+
+        return [
+            'laporanInventarisKajurCount' => (clone $inventarisDisetujui)->count(),
+            'laporanKerusakanKajurCount' => (clone $kerusakanDisetujui)->count(),
+            'perbaikanDisetujuiKajurCount' => (clone $kerusakanDisetujui)->where('tindak_lanjut', 'Ajukan perbaikan')->count(),
+            'penghapusanDisetujuiKajurCount' => (clone $kerusakanDisetujui)->where('tindak_lanjut', 'Ajukan penghapusan')->count(),
+            'laporanInventarisKajur' => (clone $inventarisDisetujui)
+                ->with('admin.user')
+                ->latest('updated_at')
+                ->limit(5)
+                ->get(),
+            'laporanKerusakanKajur' => (clone $kerusakanDisetujui)
+                ->with(['unitAlat.jenisAlat', 'bahanHabisPakai', 'plpTeknisi.user'])
+                ->latest('waktu_kalab')
+                ->latest('id_kerusakan')
+                ->limit(5)
+                ->get(),
         ];
     }
 

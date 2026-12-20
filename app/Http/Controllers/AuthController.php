@@ -59,7 +59,7 @@ class AuthController extends Controller
                 ->withErrors(['username' => "Akun {$user->name} sedang berstatus Nonaktif."]);
         }
 
-        if (! $user->hasRole(['admin', 'plp_teknisi', 'kalab', 'peminjam'])) {
+        if (! $user->hasRole(['admin', 'plp_teknisi', 'kalab', 'kajur', 'peminjam'])) {
             return back()
                 ->withInput($request->only('username'))
                 ->withErrors(['username' => 'Peran akun belum valid. Silakan hubungi Admin.']);

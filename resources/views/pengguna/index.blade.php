@@ -19,7 +19,7 @@
       <div class="inventory-card-head">
         <div>
           <h2 class="card-title">Daftar pengguna ({{ $users->count() }})</h2>
-          <p class="inventory-result-count">Kelola akun admin, PLP/teknisi, kalab, dan terminal peminjam Lab Permesinan.</p>
+          <p class="inventory-result-count">Kelola akun admin, PLP/teknisi, kalab, kajur, dan terminal peminjam Lab Permesinan.</p>
         </div>
       </div>
 

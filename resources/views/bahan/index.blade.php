@@ -73,7 +73,7 @@
           </thead>
           <tbody>
             @forelse ($barangs as $item)
-              <tr>
+              <tr class="{{ in_array($item->status, ['Stok menipis', 'Habis'], true) ? 'row-stock-low' : '' }}">
                 <td><span class="inv-tag">{{ $item->kode }}</span></td>
                 <td>
                   <div class="item-media-row">

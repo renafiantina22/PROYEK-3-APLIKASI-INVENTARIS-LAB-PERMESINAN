@@ -10,6 +10,7 @@
       'admin' => 'Admin',
       'plp_teknisi' => 'PLP / Teknisi',
       'kalab' => 'Kalab',
+      'kajur' => 'Kajur',
       'peminjam' => 'Peminjam',
       default => 'Staf Lab',
   };
@@ -87,9 +88,18 @@
               'Dokumen dapat diunduh dalam format PDF atau Excel dari halaman detail laporan.',
           ],
       ],
+      str_starts_with($routeName, 'kajur.') => [
+          'title' => 'Panduan Pemantauan Kajur',
+          'text' => 'Ketua Jurusan dapat memantau daftar inventaris, membaca serta mengunduh laporan inventaris yang telah disetujui Kalab, dan memantau pengajuan perbaikan maupun penghapusan.',
+          'steps' => [
+              'Buka Laporan Inventaris untuk melihat dokumen resmi berstatus Disetujui Kalab beserta tombol Unduh PDF dan Excel.',
+              'Buka Perbaikan & Penghapusan untuk melihat detail kerusakan, lampiran foto bukti, dan status penyelesaian.',
+              'Gunakan menu Daftar Alat dan Daftar Barang untuk memantau ketersediaan aset laboratorium.',
+          ],
+      ],
       str_starts_with($routeName, 'pengguna.') => [
           'title' => 'Panduan Kelola Pengguna',
-          'text' => 'Kelola akun Staf (Admin, PLP, Kalab) dan akun terminal Peminjam beserta status aktifnya.',
+          'text' => 'Kelola akun Staf (Admin, PLP, Kalab, Kajur) dan akun terminal Peminjam beserta status aktifnya.',
           'steps' => [
               'Akun berstatus Nonaktif otomatis ditolak saat mencoba masuk ke sistem.',
               'Sistem menjaga minimal satu akun Admin aktif tetap tersedia dan mencegah penghapusan akun yang sedang dipakai.',

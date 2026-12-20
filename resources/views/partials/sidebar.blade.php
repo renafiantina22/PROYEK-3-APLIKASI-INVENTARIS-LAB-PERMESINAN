@@ -10,6 +10,7 @@
       'admin' => 'Admin',
       'plp_teknisi' => 'PLP / Teknisi',
       'kalab' => 'Kalab',
+      'kajur' => 'Kajur',
       'peminjam' => 'Peminjam',
       default => 'Staf Lab',
   };
@@ -211,6 +212,49 @@
                 <span class="nav-item-main">
                   <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                   <span class="nav-item-text">Riwayat Persetujuan</span>
+                </span>
+              </a>
+            </div>
+          </div>
+          <div class="nav-section">
+            <div class="nav-section-title">INVENTARIS LAB</div>
+            <div class="nav-section-items">
+              <a href="{{ $routeHref('alat.index') }}" class="nav-item {{ request()->routeIs('alat.*') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                  <span class="nav-item-text">Daftar Alat</span>
+                </span>
+              </a>
+              <a href="{{ $routeHref('bahan.index') }}" class="nav-item {{ request()->routeIs('bahan.*') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                  <span class="nav-item-text">Daftar Barang</span>
+                </span>
+              </a>
+            </div>
+          </div>
+        @endif
+
+        @if ($user && $user->hasRole('kajur'))
+          <div class="nav-section">
+            <div class="nav-section-title">KAJUR</div>
+            <div class="nav-section-items">
+              <a href="{{ $routeHref('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                  <span class="nav-item-text">Dashboard</span>
+                </span>
+              </a>
+              <a href="{{ $routeHref('kajur.laporan.index') }}" class="nav-item {{ request()->routeIs('kajur.laporan.*') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8M8 17h8"/></svg>
+                  <span class="nav-item-text">Laporan Inventaris</span>
+                </span>
+              </a>
+              <a href="{{ $routeHref('kajur.kerusakan.index') }}" class="nav-item {{ request()->routeIs('kajur.kerusakan.*') ? 'active' : '' }}">
+                <span class="nav-item-main">
+                  <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                  <span class="nav-item-text">Perbaikan &amp; Penghapusan</span>
                 </span>
               </a>
             </div>

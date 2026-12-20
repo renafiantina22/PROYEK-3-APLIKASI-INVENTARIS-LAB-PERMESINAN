@@ -447,7 +447,7 @@
               @endforeach
 
               @foreach ($directBahan as $bahan)
-                <tr>
+                <tr class="{{ in_array($bahan->status, ['Stok menipis', 'Habis'], true) ? 'row-stock-low' : '' }}">
                   <td>
                     <div class="explorer-item-cell">
                       @if ($bahan->gambarUrl())
@@ -531,7 +531,7 @@
               @endforeach
 
               @foreach ($directBahan as $bahan)
-                <tr>
+                <tr class="{{ in_array($bahan->status, ['Stok menipis', 'Habis'], true) ? 'row-stock-low' : '' }}">
                   <td>
                     <div class="explorer-item-cell">
                       @if ($bahan->gambarUrl())
@@ -591,7 +591,7 @@
               @endforeach
 
               @foreach ($directBahan as $bahan)
-                <tr>
+                <tr class="{{ in_array($bahan->status, ['Stok menipis', 'Habis'], true) ? 'row-stock-low' : '' }}">
                   <td>
                     <div class="explorer-item-cell">
                       @if ($bahan->gambarUrl())
