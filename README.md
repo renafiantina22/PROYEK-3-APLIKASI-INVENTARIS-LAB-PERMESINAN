@@ -12,8 +12,8 @@ Proyek ini dikembangkan untuk memenuhi mata kuliah **Proyek 3 — Pengembangan P
 
 | Tautan | URL |
 | --- | --- |
-| **Aplikasi Web (Live Demo / Hosting)** | [Buka Aplikasi (Ganti dengan URL Hosting)](https://isi-link-aplikasi-hosting-di-sini.com) |
-| **Video Demonstrasi (YouTube)** | [Tonton Video Demonstrasi di YouTube (Ganti dengan URL YouTube)](https://youtu.be/isi-link-youtube-di-sini) |
+| **Aplikasi Web (Live Demo / Hosting)** | [Buka Aplikasi](http://inventaris-lab.infinityfreeapp.com/) |
+| **Video Demonstrasi (YouTube)** | [Tonton Video Demonstrasi di YouTube](https://youtu.be/IdmSCpJFP3o) |
 | **Repository GitHub** | https://github.com/renafiantina22/PROYEK-3-APLIKASI-INVENTARIS-LAB-PERMESINAN |
 
 ---
